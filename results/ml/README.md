@@ -15,6 +15,43 @@ length are polymorphisms, not noise, and are left out (`polymorphic_sites.tsv` i
 
 390 sites, 67 samples (38 tumor, 29 blood), depth >= 100, at least 5 usable samples per site.
 
+## Inputs
+
+| file | what is taken from it |
+|---|---|
+| `results/homopolymers.parquet` | the 448 runs: position, base, length, amplicon, 10 bp flanks (`left_context`, `right_context`) |
+| `results/per_sample_counts.parquet` | per sample and run: reads per observed run length, depth -> the target (noise) |
+| `data/panel/OncoPanel_Hotspot_210_Designed.bed` | amplicon coordinates -> distance to the amplicon end |
+| `data/reference/hg19.fasta` | amplicon sequence -> amplicon GC |
+
+## Feature dictionary
+
+Features the model uses (`FEATURES` in `winteromics/ml/model.py`, computed in `winteromics/ml/features.py::run_features`).
+"Flank" = the 10 reference bases right before (left) or after (right) the run.
+
+| feature | meaning | example |
+|---|---|---|
+| `length` | reference run length, bp | `AAAAAA` -> 6 |
+| `base_is_gc` | 1 if the run is G or C, else 0 | |
+| `base_A`, `base_C`, `base_G`, `base_T` | which base the run is made of (one-hot) | |
+| `gc_flank5` | GC share of the 5 + 5 bases next to the run | |
+| `gc_flank10` | GC share of the 10 + 10 bases next to the run | |
+| `left2_same` | 1 if the second base to the left equals the run base (interrupted run) | `A`**`G`**`AAAA` -> 1 |
+| `right2_same` | same on the right | `AAAA`**`G`**`A` -> 1 |
+| `same_base_flank5` | how many copies of the run base are in the 5 + 5 flank bases | |
+| `longest_other_run` | longest run of any base inside the flanks | flank `GGTAAAATAA` -> 4 |
+| `flow_gap_left` | Ion Torrent: TACG flows from the left neighbour to the run base (1-3) | `C` then `AAAA` -> 3 |
+| `flow_gap_right` | TACG flows from the run base to the right neighbour (1-3) | `AAAA` then `G` -> 2 |
+| `amp_gc` | GC share of the whole amplicon | |
+| `dist_amp_edge` | bases from the run to the nearer amplicon end (primer zone) | |
+
+Also computed but not in the model (used for `context_effects.tsv` or left out after CV): `left1_*` / `right1_*`
+(neighbour base), `gc_left10`, `gc_right10`, `tandem_dinuc` (most copies of a 2-base repeat in a flank, `ACACAC` -> 3),
+`entropy_flank10`, `neighbours_same_class` (both neighbours purine/pyrimidine like the run), `amp_len`, `rel_pos_in_amp`.
+
+**Target**: `log10(noise + 0.001)`, where noise = median over samples of the share of reads with a wrong run
+length (`winteromics/ml/target.py`). The model predicts the length baseline plus a LightGBM correction.
+
 ## Model
 
 * **Baseline:** median log-noise per run length. Length alone explains most of the noise.
