@@ -1,0 +1,41 @@
+# Data and outputs are never committed (large, and patient-derived)
+data/**
+!data/**/
+!data/**/.gitkeep
+!data/README.md
+results/**
+!results/.gitkeep
+
+# Sequencing files, wherever they end up
+*.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
+*.bam
+*.bai
+*.cram
+*.crai
+*.fa
+*.fa.*
+*.fasta
+*.fasta.*
+*.fai
+*.vcf
+*.vcf.gz
+*.parquet
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Streamlit secrets
+.streamlit/secrets.toml
