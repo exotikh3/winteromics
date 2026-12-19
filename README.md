@@ -40,6 +40,7 @@ panel BED + hg19 ─▶ homopolymers ──────────────�
 | 3. Run-length histogram per sample and site | `winteromics/counting.py` | `per_sample_counts` | **done** |
 | 4. Cohort stats and instability ranking | `winteromics/stats.py` | `region_stats` | TODO |
 | 5. noise / germline / somatic | `winteromics/classify.py` | `variants_classified` | TODO |
+| **Deliverable**: hotspot BED (`make bed`) | `winteromics/hotspot_bed.py` | `results/homopolymer_hotspots.bed` | **done** |
 | Bonus: ML on sequence context | not started | | |
 
 Column contracts for every output live in `winteromics/schemas.py`; the pipeline validates
@@ -85,6 +86,7 @@ make setup                 # .venv + Python deps
 make test
 
 make homopolymers          # stage 1: homopolymers in the panel
+make bed                   # final BED in the organisers' format -> results/homopolymer_hotspots.bed
 make count THREADS=8       # stage 3: run-length histograms for every BAM in data/align/bam
 make app                   # http://localhost:8501
 
@@ -98,6 +100,11 @@ aligned across the run plus 3 bases each side and both neighbouring reference ba
 aligned. The read's run length is everything between those neighbours (insertions included);
 a read with a different base inside the run is not counted. Base qualities are **not**
 filtered: Ion Torrent assigns low qualities exactly at homopolymers.
+
+The final BED follows `data/panel/Homopolymer_Hotspots_Example.bed`: a `bedDetail` track
+line, then per homopolymer one line per alternative length (full deletion, -2, -1, +1, +2),
+e.g. `chr7 140453131 140453134 <id> REF=TTT;OBS=TT;ANCHOR=A <gene>_<amplicon>`. Coordinates
+are 0-based and cover the whole run; ANCHOR is the reference base just before it.
 
 `make help` lists all targets. `make clean` deletes `results/`, `make clean-all` also the venv.
 

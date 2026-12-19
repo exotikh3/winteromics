@@ -11,7 +11,7 @@ THREADS  ?= 4
 
 RUN := $(PY) run.py --fastq-dir $(FASTQ) --panel $(PANEL) --ref $(REF) --bam-dir $(BAMS) --results-dir $(RESULTS) --threads $(THREADS)
 
-.PHONY: help setup index homopolymers align count stats classify pipeline app test clean clean-all
+.PHONY: help setup index homopolymers bed align count stats classify pipeline app test clean clean-all
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-14s %s\n", $$1, $$2}'
@@ -29,6 +29,9 @@ index: ## Index the reference for bwa and samtools (once, slow for hg38)
 
 homopolymers: setup ## Stage 1: find homopolymers in the panel (warm-up)
 	$(RUN) homopolymers
+
+bed: homopolymers ## Final deliverable: results/homopolymer_hotspots.bed (example format)
+	$(RUN) bed
 
 align: setup ## Stage 2: FASTQ -> sorted BAM per sample
 	$(RUN) align
