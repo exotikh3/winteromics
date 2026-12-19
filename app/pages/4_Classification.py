@@ -57,6 +57,31 @@ if df is not None:
         fig.update_layout(showlegend=False)
         st.plotly_chart(ui.style(fig, 400, "Sample VAF vs cohort background"), width="stretch")
 
+    ui.section("VAF distribution",
+               "How often each share of variant reads (VAF) is seen, over every sample x site x "
+               "length; each class is drawn from zero. Noise piles up at a few percent, somatic calls "
+               "sit clearly above it, "
+               "heterozygous germline variants sit around 50%. Higher VAFs are left out: "
+               "the cohort has none apart from noise at very long runs.")
+    hist_colors = {ui.CLASS_LABELS[c]: ui.CLASS_COLORS[c]
+                   for c in ("noise", "somatic", "germline_het", "low_confidence")}
+    hv = view[(view["classification"] != "low_depth") & (view["vaf"] <= 0.52)]  # 50% germline het stays in
+    hv = hv.assign(vaf_pct=hv["vaf"] * 100,
+                   group=hv["classification"].map(lambda c: ui.CLASS_LABELS.get(c, c)))
+    c1, c2 = st.columns([1, 3])
+    log_y = c1.toggle("Log scale (count)", value=True,
+                      help="Noise outnumbers real variants ~1000:1; the log scale keeps both visible.")
+    fig = px.histogram(hv, x="vaf_pct", color="group", barmode="overlay", opacity=0.9,
+                       color_discrete_map=hist_colors,
+                       category_orders={"group": [g for g in hist_colors if g in set(hv["group"])]},
+                       labels={"vaf_pct": "variant reads at the site, % (VAF)", "group": ""},
+                       log_y=log_y)
+    fig.update_traces(xbins=dict(start=0, end=52, size=1), marker_line_width=0)
+    fig.update_xaxes(range=[0, 52], dtick=5, ticksuffix="%")
+    fig.update_yaxes(title="occurrences (sample x site x length)")
+    fig.update_layout(bargap=0.05, legend=dict(orientation="h", y=1.08))
+    st.plotly_chart(ui.style(fig, 420, "Distribution of variant read share"), width="stretch")
+
     ui.section("Calls", "The reason column says why each call got its label.")
     st.dataframe(
         view, width="stretch", hide_index=True, height=460,

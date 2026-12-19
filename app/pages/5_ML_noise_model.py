@@ -37,7 +37,7 @@ if main is not None and {"baseline_length", "lightgbm"} <= set(main.index):
         ("Within-length Spearman", f"{g.get('within_length_spearman', float('nan')):.2f}",
          "what context adds at equal length"),
         ("Sites", ui.fmt_int(g.get("n_sites", 0)), "cross-validated, grouped by amplicon"),
-    ], accents=[ui.MUTED, ui.TEAL, ui.INDIGO, "#f59e0b"])
+    ], accents=[ui.MUTED, ui.TEAL, ui.INDIGO, "#d97706"])
 
 ui.section("Does context help beyond run length?",
            "Cross-validated, grouped by amplicon. baseline_length = noise from run length only; "
@@ -79,7 +79,7 @@ with c1:
         d = ctx.sort_values("median_excess").assign(excess=lambda t: t["median_excess"] - 1)
         fig = px.bar(d, x="excess", y=label, orientation="h", color="median_excess",
                      hover_data={"excess": False, "median_excess": ":.2f", "n_sites": True},
-                     color_continuous_scale=["#0d9488", "#e2e8f0", "#db2777"], color_continuous_midpoint=1.0,
+                     color_continuous_scale=["#00875a", "#f1f5f3", "#d97706"], color_continuous_midpoint=1.0,
                      labels={"excess": "noise vs same-length runs", "median_excess": "excess", label: ""})
         fig.update_traces(base=1)
         fig.add_vline(x=1, line=dict(color=ui.MUTED, dash="dot"))

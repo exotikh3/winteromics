@@ -32,7 +32,7 @@ if stats is not None:
         ("Worst site", f"{sub['instability_score'].max():.1%}",
          str(sub.sort_values('rank')['gene'].iloc[0]) if len(sub) else ""),
         ("Samples", ui.fmt_int(sub["n_samples"].max()) if len(sub) else "–", "per site, at most"),
-    ], accents=[ui.COHORT_COLORS.get(cohort, ui.TEAL), ui.INDIGO, "#db2777", "#f59e0b"])
+    ], accents=[ui.COHORT_COLORS.get(cohort, ui.TEAL), ui.INDIGO, "#2563eb", "#d97706"])
 
     c1, c2 = st.columns(2)
     with c1:

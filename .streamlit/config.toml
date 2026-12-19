@@ -1,10 +1,10 @@
 # Visual theme of the dashboard (`make app`). Fonts and component styling live in app/ui.py.
 [theme]
 base = "light"
-primaryColor = "#0d9488"
-backgroundColor = "#f6f9fb"
-secondaryBackgroundColor = "#e9f1f5"
-textColor = "#0f2537"
+primaryColor = "#00875a"
+backgroundColor = "#f7f9f8"
+secondaryBackgroundColor = "#eef3f0"
+textColor = "#1f2a37"
 
 [client]
 toolbarMode = "minimal"
