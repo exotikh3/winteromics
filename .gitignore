@@ -5,6 +5,15 @@ data/**
 !data/README.md
 results/**
 !results/.gitkeep
+# ML bonus: the trained model, plots and summary tables are small and patient-free
+!results/ml/
+!results/ml/README.md
+!results/ml/*.png
+!results/ml/cv_metrics.tsv
+!results/ml/feature_importance.tsv
+!results/ml/context_effects.tsv
+!results/ml/noise_model.txt
+!results/ml/noise_model.json
 
 # Sequencing files, wherever they end up
 *.fastq

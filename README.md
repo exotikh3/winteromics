@@ -40,7 +40,7 @@ panel BED + hg19 ─▶ homopolymers ──────────────�
 | 3. Run-length histogram per sample and site | `winteromics/counting.py` | `per_sample_counts` | **done** |
 | 4. Cohort stats and instability ranking | `winteromics/stats.py` | `region_stats` | TODO |
 | 5. noise / germline / somatic | `winteromics/classify.py` | `variants_classified` | TODO |
-| Bonus: ML on sequence context | not started | | |
+| Bonus: ML on sequence context | `winteromics/ml/` (`make ml`) | `results/ml/` | done, see [results/ml/README.md](results/ml/README.md) |
 
 Column contracts for every output live in `winteromics/schemas.py`; the pipeline validates
 against them before writing, and the app relies on them.

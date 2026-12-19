@@ -1,0 +1,34 @@
+{
+  "features": [
+    "length",
+    "base_is_gc",
+    "base_A",
+    "base_C",
+    "base_G",
+    "base_T",
+    "gc_flank10",
+    "gc_flank5",
+    "flow_gap_left",
+    "flow_gap_right",
+    "left2_same",
+    "right2_same",
+    "longest_other_run",
+    "same_base_flank5",
+    "amp_gc",
+    "dist_amp_edge"
+  ],
+  "risk_cutoffs": {
+    "medium": 0.017806561911731425,
+    "high": 0.043059879792248255
+  },
+  "pseudo": 0.001,
+  "length_baseline_log10": {
+    "4": -1.7451935695336247,
+    "5": -1.3416756119688145,
+    "6": -0.9780538614738605,
+    "7": -0.7367874576564329,
+    "8": -0.5092136262269849,
+    "14": -0.01744597706016002
+  },
+  "target": "log10(median indel fraction + pseudo) = length baseline + LightGBM residual"
+}

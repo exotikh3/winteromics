@@ -45,6 +45,17 @@ classify: setup ## Stage 5: noise / germline / somatic
 pipeline: setup ## Run all stages
 	$(RUN) all
 
+setup-ml: $(VENV)/.installed-ml ## Install the ML bonus deps (LightGBM, SHAP, matplotlib)
+$(VENV)/.installed-ml: requirements-ml.txt $(VENV)/.installed
+	$(PY) -m pip install -q -r requirements-ml.txt
+	@touch $@
+
+ml: setup-ml ## Bonus: learn the noise-prone sequence context -> results/ml/
+	$(PY) -m winteromics.ml train --results $(RESULTS) --panel $(PANEL) --ref $(REF) --out $(RESULTS)/ml
+
+ml-predict: setup-ml ## Score homopolymer risk for a new panel: make ml-predict BED=new.bed
+	$(PY) -m winteromics.ml predict --bed $(BED) --ref $(REF) --model $(RESULTS)/ml --out $(RESULTS)/ml/predicted_$(notdir $(BED:.bed=)).tsv
+
 app: setup ## Start the Streamlit viewer on results/
 	WINTEROMICS_RESULTS=$(RESULTS) $(VENV)/bin/streamlit run app/Home.py
 
