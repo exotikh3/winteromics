@@ -16,19 +16,21 @@ import streamlit as st
 ASSETS = Path(__file__).resolve().parent / "assets"
 
 # Brand palette
-TEAL, INDIGO, NAVY, INK, MUTED = "#0d9488", "#6366f1", "#0b2a3f", "#0f2537", "#5b7083"
-GRID = "#e3ebf0"
+# Clean "pharma" look: white surfaces, one confident green, slate text.
+# TEAL / INDIGO keep their names (pages use them) but are now primary / deep green.
+TEAL, INDIGO, NAVY, INK, MUTED = "#00875a", "#005c3c", "#003d29", "#1f2a37", "#6b7480"
+GRID = "#e7ecea"
 
 # Conventional nucleotide colours (as in genome browsers / Sanger traces)
 BASE_COLORS = {"A": "#16a34a", "C": "#2563eb", "G": "#f59e0b", "T": "#dc2626"}
 
 CLASS_COLORS = {
-    "noise": "#94a3b8",
-    "germline_het": "#3b82f6",
-    "germline_hom": "#1e3a8a",
-    "somatic": "#db2777",
-    "low_confidence": "#f59e0b",
-    "low_depth": "#cbd5e1",
+    "noise": "#a3acb6",
+    "germline_het": "#00875a",
+    "germline_hom": "#003d29",
+    "somatic": "#2563eb",
+    "low_confidence": "#d97706",
+    "low_depth": "#d5dbe0",
 }
 CLASS_LABELS = {
     "noise": "Sequencing noise",
@@ -38,17 +40,17 @@ CLASS_LABELS = {
     "low_confidence": "Low confidence",
     "low_depth": "Low depth",
 }
-COHORT_COLORS = {"tumor": "#db2777", "blood": "#0d9488", "all": "#6366f1"}
+COHORT_COLORS = {"tumor": "#2563eb", "blood": "#b91c1c", "all": "#00875a"}
 
-# Sequential scale for "how noisy": pale mint -> teal -> indigo -> deep violet
-NOISE_SCALE = ["#f0fdfa", "#99f6e4", "#2dd4bf", "#0d9488", "#4f46e5", "#3b0764"]
+# Sequential scale for "how noisy": white -> green -> deep green
+NOISE_SCALE = ["#ffffff", "#dff3e9", "#9fdcbd", "#3fb382", "#00875a", "#003d29"]
 
 FONT = "Inter, 'Segoe UI', system-ui, sans-serif"
 
 pio.templates["winteromics"] = go.layout.Template(
     layout=dict(
         font=dict(family=FONT, color=INK, size=13),
-        colorway=[TEAL, INDIGO, "#db2777", "#f59e0b", "#0ea5e9", "#16a34a", "#8b5cf6", "#64748b"],
+        colorway=[TEAL, "#2563eb", "#94a3b8", "#d97706", INDIGO, "#7dd3a8", "#b91c1c", "#475569"],
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         margin=dict(l=10, r=10, t=40, b=10),
@@ -72,77 +74,72 @@ html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, selec
 }
 code, pre, .stCode { font-family: 'JetBrains Mono', ui-monospace, monospace !important; }
 .block-container { padding-top: 2.2rem; padding-bottom: 4rem; max-width: 1320px; }
-h1, h2, h3 { letter-spacing: -0.02em; color: #0f2537; }
+h1, h2, h3 { letter-spacing: -0.02em; color: #1f2a37; }
 h3 { font-weight: 700; }
 
-/* Sidebar */
-section[data-testid="stSidebar"] {
-  background: linear-gradient(180deg, #0b2a3f 0%, #0d3b4f 55%, #11475a 100%);
-}
-section[data-testid="stSidebar"] * { color: #d7eef0; }
-section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"] { border-radius: 10px; }
-section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"]:hover { background: rgba(45, 212, 191, .12); }
+/* Sidebar: white, thin green rule */
+section[data-testid="stSidebar"] { background: #ffffff; border-right: 1px solid #e7ecea; }
+section[data-testid="stSidebar"] * { color: #1f2a37; }
+section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"] { border-radius: 8px; }
+section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"]:hover { background: #f0f7f3; }
 section[data-testid="stSidebar"] a[aria-current="page"] {
-  background: rgba(45, 212, 191, .20) !important; box-shadow: inset 3px 0 0 #2dd4bf;
+  background: #e6f4ed !important; box-shadow: inset 3px 0 0 #00875a;
 }
+section[data-testid="stSidebar"] a[aria-current="page"] span { color: #005c3c; font-weight: 600; }
 section[data-testid="stSidebar"] [data-testid="stLogo"] { height: 2.6rem; }
-.wo-side-foot { font-size: .78rem; opacity: .7; line-height: 1.5; margin-top: .5rem; }
+.wo-side-foot { font-size: .78rem; color: #6b7480 !important; line-height: 1.5; margin-top: .5rem; }
 
-/* Hero banner */
+/* Hero banner: white card, green accent bar */
 .wo-hero {
-  position: relative; overflow: hidden; border-radius: 22px; padding: 34px 40px 30px;
-  margin-bottom: 1.6rem; color: #e6fffb;
-  background:
-    radial-gradient(1200px 300px at 85% -10%, rgba(99, 102, 241, .55), transparent 60%),
-    radial-gradient(700px 260px at 0% 120%, rgba(45, 212, 191, .45), transparent 60%),
-    linear-gradient(120deg, #0b2a3f 0%, #0f3d52 50%, #1e2a5a 100%);
-  box-shadow: 0 18px 40px -20px rgba(11, 42, 63, .55);
+  position: relative; overflow: hidden; border-radius: 14px; padding: 30px 36px 26px;
+  margin-bottom: 1.6rem; color: #1f2a37; background: linear-gradient(100deg, #ffffff 55%, #eef8f2 100%);
+  border: 1px solid #e7ecea; border-left: 6px solid #00875a;
+  box-shadow: 0 10px 30px -24px rgba(0, 61, 41, .45);
 }
 .wo-hero .wo-kicker {
-  display: inline-flex; gap: .5rem; align-items: center; font-size: .74rem; font-weight: 600;
-  letter-spacing: .14em; text-transform: uppercase; color: #5eead4;
-  background: rgba(45, 212, 191, .12); border: 1px solid rgba(94, 234, 212, .35);
-  padding: .28rem .7rem; border-radius: 999px;
+  display: inline-flex; gap: .5rem; align-items: center; font-size: .72rem; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase; color: #00875a;
+  background: #e6f4ed; border: 1px solid #bfe3cf; padding: .28rem .7rem; border-radius: 999px;
 }
 .wo-hero h1 {
-  color: #fff; font-size: 2.15rem; font-weight: 800; margin: .7rem 0 .35rem; line-height: 1.15;
+  color: #003d29; font-size: 2.05rem; font-weight: 800; margin: .7rem 0 .35rem; line-height: 1.15;
   max-width: min(760px, calc(100% - 300px)); padding: 0;
 }
-.wo-hero p { color: #b8d8de; font-size: 1.02rem; max-width: min(720px, calc(100% - 300px)); margin: 0; }
-.wo-hero svg.wo-helix { position: absolute; right: 26px; top: 50%; transform: translateY(-50%); opacity: .9; }
+.wo-hero p { color: #4b5563; font-size: 1.02rem; max-width: min(720px, calc(100% - 300px)); margin: 0; }
+.wo-hero svg.wo-helix { position: absolute; right: 26px; top: 50%; transform: translateY(-50%); opacity: .95; }
 @media (max-width: 1000px) { .wo-hero svg.wo-helix { display: none; } .wo-hero h1, .wo-hero p { max-width: 100%; } }
 
 /* KPI cards */
 .wo-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin: .2rem 0 1.4rem; }
 .wo-kpi {
-  background: #fff; border: 1px solid #e3ebf0; border-radius: 16px; padding: 16px 18px 14px;
+  background: #fff; border: 1px solid #e7ecea; border-radius: 12px; padding: 16px 18px 14px;
   box-shadow: 0 1px 2px rgba(15, 37, 55, .04), 0 8px 24px -18px rgba(15, 37, 55, .25);
   position: relative; overflow: hidden;
 }
-.wo-kpi::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--accent, #0d9488); }
-.wo-kpi .lbl { font-size: .74rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5b7083; }
-.wo-kpi .val { font-size: 1.85rem; font-weight: 800; color: #0f2537; margin-top: .2rem; font-variant-numeric: tabular-nums; }
-.wo-kpi .hint { font-size: .8rem; color: #7a8d9c; margin-top: .1rem; }
+.wo-kpi::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--accent, #00875a); }
+.wo-kpi .lbl { font-size: .74rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #6b7480; }
+.wo-kpi .val { font-size: 1.85rem; font-weight: 800; color: #1f2a37; margin-top: .2rem; font-variant-numeric: tabular-nums; }
+.wo-kpi .hint { font-size: .8rem; color: #8a939c; margin-top: .1rem; }
 
 /* Section titles */
 .wo-section { display: flex; align-items: baseline; gap: .7rem; margin: 1.6rem 0 .5rem; }
 .wo-section h3 { margin: 0; padding: 0; font-size: 1.2rem; }
-.wo-section .dot { width: 9px; height: 9px; border-radius: 3px; background: linear-gradient(135deg, #14b8a6, #6366f1); transform: translateY(-2px); }
-.wo-section-cap { color: #5b7083; font-size: .9rem; margin: -.2rem 0 .7rem; }
+.wo-section .dot { width: 9px; height: 9px; border-radius: 3px; background: #00875a; transform: translateY(-2px); }
+.wo-section-cap { color: #6b7480; font-size: .9rem; margin: -.2rem 0 .7rem; }
 
 /* Feature cards on Home */
 .wo-card {
-  background: #fff; border: 1px solid #e3ebf0; border-radius: 18px; padding: 20px 20px 8px; height: 100%;
+  background: #fff; border: 1px solid #e7ecea; border-radius: 12px; padding: 20px 20px 8px; height: 100%;
   box-shadow: 0 8px 24px -20px rgba(15, 37, 55, .35); transition: transform .15s, box-shadow .15s;
 }
-.wo-card:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -18px rgba(13, 148, 136, .45); }
+.wo-card:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -18px rgba(0, 135, 90, .35); }
 .wo-card .ic {
   width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 1.2rem;
-  background: linear-gradient(135deg, rgba(20, 184, 166, .15), rgba(99, 102, 241, .15)); margin-bottom: .7rem;
+  background: #e6f4ed; margin-bottom: .7rem;
 }
-.wo-card h4 { margin: 0 0 .3rem; font-size: 1.02rem; color: #0f2537; padding: 0; }
-.wo-card p { color: #5b7083; font-size: .9rem; margin: 0 0 .4rem; min-height: 3.6em; }
-.wo-step { font-family: 'JetBrains Mono', monospace; font-size: .72rem; color: #0d9488; font-weight: 600; }
+.wo-card h4 { margin: 0 0 .3rem; font-size: 1.02rem; color: #1f2a37; padding: 0; }
+.wo-card p { color: #6b7480; font-size: .9rem; margin: 0 0 .4rem; min-height: 3.6em; }
+.wo-step { font-family: 'JetBrains Mono', monospace; font-size: .72rem; color: #00875a; font-weight: 600; }
 
 /* Pills */
 .wo-pill { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 600; margin: 0 .3rem .3rem 0; }
@@ -152,9 +149,9 @@ section[data-testid="stSidebar"] [data-testid="stLogo"] { height: 2.6rem; }
   border-radius: 14px;
 }
 [data-testid="stPlotlyChart"], [data-testid="stDataFrame"] {
-  background: #fff; border: 1px solid #e3ebf0; overflow: hidden; box-shadow: 0 8px 24px -22px rgba(15, 37, 55, .35);
+  background: #fff; border: 1px solid #e7ecea; overflow: hidden; box-shadow: 0 8px 24px -22px rgba(15, 37, 55, .35);
 }
-[data-testid="stImage"] img { border: 1px solid #e3ebf0; background: #fff; }
+[data-testid="stImage"] img { border: 1px solid #e7ecea; background: #fff; }
 div[data-testid="stVerticalBlockBorderWrapper"] { border-radius: 16px; }
 .stButton button, .stDownloadButton button { border-radius: 10px; font-weight: 600; }
 [data-testid="stAlert"] { border-radius: 14px; }
@@ -184,8 +181,8 @@ def _helix_svg(width: int = 260, height: int = 140) -> str:
     return (
         f'<svg class="wo-helix" width="{width}" height="{height}" viewBox="0 0 {width} {height}">'
         + "".join(rungs)
-        + f'<polyline points="{s1}" fill="none" stroke="#5eead4" stroke-width="3.2" stroke-linecap="round"/>'
-        + f'<polyline points="{s2}" fill="none" stroke="#a5b4fc" stroke-width="3.2" stroke-linecap="round"/>'
+        + f'<polyline points="{s1}" fill="none" stroke="#00875a" stroke-width="3.2" stroke-linecap="round"/>'
+        + f'<polyline points="{s2}" fill="none" stroke="#7dd3a8" stroke-width="3.2" stroke-linecap="round"/>'
         + "</svg>"
     )
 
@@ -213,7 +210,7 @@ def hero(title: str, subtitle: str, kicker: str = "Homopolymer QC") -> None:
 
 def kpis(items: list[tuple[str, str, str]], accents: list[str] | None = None) -> None:
     """Row of metric cards. items = [(label, value, hint)]."""
-    accents = accents or [TEAL, INDIGO, "#db2777", "#f59e0b", "#0ea5e9", "#16a34a"]
+    accents = accents or [TEAL, INDIGO, "#2563eb", "#d97706", "#7dd3a8", "#475569"]
     cards = "".join(
         f'<div class="wo-kpi" style="--accent:{accents[i % len(accents)]}">'
         f'<div class="lbl">{html.escape(lbl)}</div><div class="val">{html.escape(val)}</div>'
