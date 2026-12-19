@@ -5,8 +5,8 @@
     python run.py homopolymers --panel data/panel/OncoPanel_Hotspot_210_Designed.bed --ref data/reference/hg19.fasta
     python run.py align --dry-run           # print the bwa/samtools commands only
 
-Stages: homopolymers -> align -> count -> stats -> classify, plus `bed` (the final hotspot
-BED from the homopolymers table). Each stage reads the previous
+Stages: homopolymers -> (align) -> count -> stats -> classify -> bed. `all` runs every stage
+but align, because the hackathon BAMs come pre-aligned. Each stage reads the previous
 stage's output from results/, so stages can be re-run one at a time.
 """
 from __future__ import annotations
@@ -16,13 +16,13 @@ from pathlib import Path
 
 import pandas as pd
 
-from winteromics import align, classify, counting, homopolymers, hotspot_bed, schemas, stats
+from winteromics import align, classify, counting, homopolymers, hotspot_bed, report, schemas, stats
 from winteromics.config import Config, Paths, Thresholds
-from winteromics.io import read_result, write_result
+from winteromics.io import read_hotspots, read_result, write_result
 
-STAGES = ["homopolymers", "align", "count", "stats", "classify"]
-# Not part of `all`: cheap, only needs the homopolymers table
-EXTRA = ["bed"]
+STAGES = ["homopolymers", "align", "count", "stats", "classify", "bed"]
+# `all` skips align: the hackathon BAMs come pre-aligned (run `align` explicitly if needed)
+ALL = ["homopolymers", "count", "stats", "classify", "bed"]
 
 
 def stage_homopolymers(cfg: Config) -> None:
@@ -66,24 +66,33 @@ def stage_count(cfg: Config) -> None:
 def stage_stats(cfg: Config) -> None:
     hps = read_result(schemas.HOMOPOLYMERS, cfg.paths.results_dir)
     counts = read_result(schemas.PER_SAMPLE_COUNTS, cfg.paths.results_dir)
-    df = stats.region_stats(counts, hps)
+    df = stats.region_stats(counts, hps, cfg.thresholds.min_depth)
     out = write_result(df, schemas.REGION_STATS, cfg.paths.results_dir)
-    print(f"stats: {len(df)} regions -> {out}")
+    df.to_csv(out.with_suffix(".csv"), index=False)
+    plots = report.plot_error_vs_length(counts, hps, cfg.paths.results_dir / "plots",
+                                        cfg.thresholds.min_depth)
+    print(f"stats: {len(df)} (region, cohort) rows -> {out}, plot -> {plots}")
 
 
-def stage_classify(cfg: Config) -> None:
+def stage_classify(cfg: Config, offline: bool = False) -> None:
     hps = read_result(schemas.HOMOPOLYMERS, cfg.paths.results_dir)
     counts = read_result(schemas.PER_SAMPLE_COUNTS, cfg.paths.results_dir)
     pop = pd.read_csv(cfg.paths.population_af, sep="\t") if cfg.paths.population_af else None
-    df = classify.classify(counts, hps, cfg.thresholds, pop)
+    hot = read_hotspots(cfg.paths.hotspots_bed) if cfg.paths.hotspots_bed else None
+    df = classify.classify(counts, hps, cfg.thresholds, pop, hot)
+    if not offline:
+        df = classify.add_population(df, hps, cfg.thresholds,
+                                     cfg.paths.results_dir / "vep_cache.json")
     out = write_result(df, schemas.VARIANTS_CLASSIFIED, cfg.paths.results_dir)
+    df.to_csv(out.with_suffix(".csv"), index=False)
     print(f"classify: {len(df)} variants -> {out}")
+    print(df["classification"].value_counts().to_string())
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     d = Paths()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("stage", choices=STAGES + EXTRA + ["all"])
+    p.add_argument("stage", choices=STAGES + ["all"])
     p.add_argument("--fastq-dir", type=Path, default=d.fastq_dir)
     p.add_argument("--panel", type=Path, default=d.panel_bed)
     p.add_argument("--ref", type=Path, default=d.reference)
@@ -95,6 +104,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--work-dir", type=Path, default=d.work_dir)
     p.add_argument("--results-dir", type=Path, default=d.results_dir)
     p.add_argument("--threads", type=int, default=4)
+    p.add_argument("--offline", action="store_true",
+                   help="classify: skip the gnomAD / ClinVar lookup (Ensembl VEP REST)")
     p.add_argument("--dry-run", action="store_true", help="align: print commands, run nothing")
     return p.parse_args(argv)
 
@@ -112,10 +123,10 @@ def main(argv: list[str] | None = None) -> None:
         "align": lambda: stage_align(cfg, a.dry_run),
         "count": lambda: stage_count(cfg),
         "stats": lambda: stage_stats(cfg),
-        "classify": lambda: stage_classify(cfg),
+        "classify": lambda: stage_classify(cfg, a.offline),
         "bed": lambda: stage_bed(cfg),
     }
-    for stage in STAGES if a.stage == "all" else [a.stage]:
+    for stage in ALL if a.stage == "all" else [a.stage]:
         runners[stage]()
 
 

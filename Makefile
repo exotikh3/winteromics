@@ -11,7 +11,7 @@ THREADS  ?= 4
 
 RUN := $(PY) run.py --fastq-dir $(FASTQ) --panel $(PANEL) --ref $(REF) --bam-dir $(BAMS) --results-dir $(RESULTS) --threads $(THREADS)
 
-.PHONY: help setup index homopolymers bed align count stats classify pipeline app test clean clean-all
+.PHONY: help setup index homopolymers bed align count stats classify all pipeline app test clean clean-all
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-14s %s\n", $$1, $$2}'
@@ -39,14 +39,16 @@ align: setup ## Stage 2: FASTQ -> sorted BAM per sample
 count: setup ## Stage 3: run-length histogram per sample and homopolymer
 	$(RUN) count
 
-stats: setup ## Stage 4: cohort statistics and instability ranking
+stats: setup ## Stage 4: cohort statistics, instability ranking, error-vs-length plot
 	$(RUN) stats
 
-classify: setup ## Stage 5: noise / germline / somatic
-	$(RUN) classify
+classify: setup ## Stage 5: noise / germline / somatic (+ gnomAD/ClinVar lookup; OFFLINE=1 to skip)
+	$(RUN) classify $(if $(OFFLINE),--offline)
 
-pipeline: setup ## Run all stages
+all: setup ## Run everything on the pre-aligned BAMs: homopolymers, count, stats, classify, bed
 	$(RUN) all
+
+pipeline: all ## Alias of `all`
 
 app: setup ## Start the Streamlit viewer on results/
 	WINTEROMICS_RESULTS=$(RESULTS) $(VENV)/bin/streamlit run app/Home.py

@@ -38,8 +38,8 @@ panel BED + hg19 ─▶ homopolymers ──────────────�
 | 1. Find runs ≥ 4 in the panel (warm-up) | `winteromics/homopolymers.py` | `homopolymers` | **done** |
 | 2. Align reads | `winteromics/align.py` | `results/work/bam/*.bam` | not needed: pre-aligned BAMs are in `data/align/bam/` |
 | 3. Run-length histogram per sample and site | `winteromics/counting.py` | `per_sample_counts` | **done** |
-| 4. Cohort stats and instability ranking | `winteromics/stats.py` | `region_stats` | TODO |
-| 5. noise / germline / somatic | `winteromics/classify.py` | `variants_classified` | TODO |
+| 4. Cohort stats and instability ranking | `winteromics/stats.py` | `region_stats` (+ csv, plot) | **done** |
+| 5. noise / germline / somatic | `winteromics/classify.py`, `popfreq.py` | `variants_classified` (+ csv) | **done** |
 | **Deliverable**: hotspot BED (`make bed`) | `winteromics/hotspot_bed.py` | `results/homopolymer_hotspots.bed` | **done** |
 | Bonus: ML on sequence context | not started | | |
 
@@ -88,6 +88,9 @@ make test
 make homopolymers          # stage 1: homopolymers in the panel
 make bed                   # final BED in the organisers' format -> results/homopolymer_hotspots.bed
 make count THREADS=8       # stage 3: run-length histograms for every BAM in data/align/bam
+make stats                 # stage 4: per-site cohort stats + plot
+make classify              # stage 5: noise / germline / somatic (OFFLINE=1: no gnomAD lookup)
+make all THREADS=8         # everything above + bed, ~6 min
 make app                   # http://localhost:8501
 
 # paths are overridable
@@ -108,9 +111,11 @@ are 0-based and cover the whole run; ANCHOR is the reference base just before it
 
 `make help` lists all targets. `make clean` deletes `results/`, `make clean-all` also the venv.
 
+## Results
+
+See [docs/INTERPRETATION.md](docs/INTERPRETATION.md) for the findings in plain words.
+
 ## Next steps
 
-1. Stats: model the noise per site **and per cohort** (blood was run separately and is noisier
-   at several sites), then rank instability.
-2. Classification rules; thresholds are in `winteromics/config.py`.
-4. Match the output format to the example the organisers will provide.
+1. Get the tumour/blood pairing table, then call somatic against the patient's own blood.
+2. Bonus: ML model of noise from sequence context (separate branch).
