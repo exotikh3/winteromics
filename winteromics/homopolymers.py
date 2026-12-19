@@ -11,7 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 from winteromics import schemas
-from winteromics.io import read_panel_bed
+from winteromics.io import annotate_genes, read_hotspot_genes, read_panel_bed
 
 CONTEXT = 10  # flanking bases stored on each side for later sequence-context analysis
 
@@ -44,16 +44,20 @@ def find_runs(seq: str, min_len: int = 4) -> Iterator[Run]:
         i = j
 
 
-def scan_panel(panel_bed: Path, reference: Path, min_len: int = 4) -> pd.DataFrame:
+def scan_panel(panel_bed: Path, reference: Path, min_len: int = 4,
+               hotspots_bed: Path | None = None) -> pd.DataFrame:
     """Return the homopolymers table (see schemas.HOMOPOLYMERS), longest first.
 
     Runs that straddle an amplicon edge are extended to their full reference length
     (we fetch a little padding), so a run is never reported shorter than it really is.
     Overlapping amplicons can contain the same run; duplicates are dropped by hp_id.
+    If `hotspots_bed` is given, gene names come from the hotspots inside each amplicon.
     """
     import pysam  # imported lazily so the pure-Python parts work without it
 
     panel = read_panel_bed(panel_bed)
+    if hotspots_bed is not None and Path(hotspots_bed).exists():
+        panel = annotate_genes(panel, read_hotspot_genes(hotspots_bed))
     fasta = pysam.FastaFile(str(reference))
     rows = []
     for region in panel.itertuples(index=False):

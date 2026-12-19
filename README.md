@@ -8,10 +8,10 @@ as **sequencing noise**, **germline** (inherited) or **somatic** (tumour-only).
 
 | Term | What it means here |
 |---|---|
-| **Reference genome** (`hg38.fa`) | The "canonical" human DNA string, ~3·10⁹ letters A/C/G/T split by chromosome. Coordinates are `chrom:position`. |
-| **Panel / amplicon** (`panel.bed`) | We don't sequence the whole genome, only 210 short windows (~100-300 bp) in cancer genes. The BED file lists them: `chrom start end name`, 0-based, end-exclusive. |
-| **Read / FASTQ** | The sequencer outputs millions of short strings (reads, ~150 letters) copied from those windows, plus a quality score per letter. One FASTQ (or an R1/R2 pair) per sample. |
-| **Alignment / BAM** | Finding where each read sits in the reference (`bwa`), then sorting and indexing it (`samtools`), so we can ask "give me all reads over position X" quickly. Think of it as building an index over a log file. |
+| **Reference genome** (`hg19.fasta`) | The "canonical" human DNA string, ~3·10⁹ letters A/C/G/T split by chromosome. Coordinates are `chrom:position`. |
+| **Panel / amplicon** (`OncoPanel_Hotspot_210_Designed.bed`) | We don't sequence the whole genome, only 210 short windows (~100-300 bp) in cancer genes. The BED file lists them: `chrom start end amplicon_id`, 0-based, end-exclusive. It has no gene names; those come from the COSMIC hotspot BED (`hotspot_region_Ion_AmpliSeq_CHPv2_Hotspots.bed`, names like `CHP2_BRAF_2`). |
+| **Read / FASTQ** | The sequencer (here Ion Torrent) outputs short strings (reads, ~100-200 letters) copied from those windows, plus a quality score per letter. One single-end, uncompressed `.fastq` per sample. Ion Torrent is known for miscounting homopolymers, which is exactly what this task is about. |
+| **Alignment / BAM** | Finding where each read sits in the reference (here `minimap2 -ax sr`), then sorting and indexing it (`samtools`), so we can ask "give me all reads over position X" quickly. Think of it as building an index over a log file. |
 | **Depth** | How many reads cover a position. Panels are deep (hundreds to thousands), which is what lets us see rare tumour mutations. |
 | **Homopolymer** | A run of the same letter, e.g. `AAAAAAA`. The task defines it as 4 or more. Sequencers often miscount long runs by ±1, so a read may show 6 or 8 As where the reference has 7. |
 | **Indel** | Insertion or deletion. At a homopolymer it's simply "the run is longer/shorter than in the reference". |
@@ -30,14 +30,14 @@ samples that deviate from it at germline-like or somatic-like levels.
 ```
 FASTQ ─▶ align ─▶ BAM ─┐
                        ├─▶ count ─▶ per_sample_counts ─┬─▶ stats ─▶ region_stats
-panel.bed + hg38.fa ─▶ homopolymers ───────────────────┴─▶ classify ─▶ variants_classified
+panel BED + hg19 ─▶ homopolymers ───────────────────┴─▶ classify ─▶ variants_classified
 ```
 
 | Stage | Module | Output (`results/*.parquet`) | Status |
 |---|---|---|---|
 | 1. Find runs ≥ 4 in the panel (warm-up) | `winteromics/homopolymers.py` | `homopolymers` | **done** |
-| 2. Align reads | `winteromics/align.py` | `results/work/bam/*.bam` | done (untested on real data) |
-| 3. Run-length histogram per sample and site | `winteromics/counting.py` | `per_sample_counts` | TODO |
+| 2. Align reads | `winteromics/align.py` | `results/work/bam/*.bam` | not needed: pre-aligned BAMs are in `data/align/bam/` |
+| 3. Run-length histogram per sample and site | `winteromics/counting.py` | `per_sample_counts` | **done** |
 | 4. Cohort stats and instability ranking | `winteromics/stats.py` | `region_stats` | TODO |
 | 5. noise / germline / somatic | `winteromics/classify.py` | `variants_classified` | TODO |
 | Bonus: ML on sequence context | not started | | |
@@ -57,31 +57,53 @@ data/                  inputs, git-ignored (see data/README.md)
 results/               outputs, git-ignored
 ```
 
+## Input data
+
+All inputs live in `data/` and are git-ignored (see `data/README.md`):
+
+| What | Where |
+|---|---|
+| Reference genome, **hg19** | `data/reference/hg19.fasta` (+ `.fai`, made on first run) |
+| Panel, 210 amplicons | `data/panel/OncoPanel_Hotspot_210_Designed.bed` |
+| COSMIC hotspots (gene names) | `data/panel/hotspot_region_Ion_AmpliSeq_CHPv2_Hotspots.bed` |
+| Expected output format example | `data/panel/Homopolymer_Hotspots_Example.bed` |
+| Raw reads: Ion Torrent, single-end, uncompressed | `data/fastq/{tumor,blood}/IonXpress_NNN-<sample>.fastq` |
+| **Pre-aligned BAMs** (minimap2, hg19, indexed) | `data/align/bam/{tumor,blood}/<sample>.bam` |
+
+38 tumour samples (`B301` … `B403`) and 29 blood samples (`VP_xxxx`). The two sets use
+different names; there is no tumour/blood pairing table yet. The BAM read group carries the
+sample (`SM`) and the cohort (`LB` = `tumor` / `blood`).
+
+Because the BAMs are already there, the `align` stage can be skipped.
+
 ## Running it
 
-Requirements: Python 3.10+, and `bwa` + `samtools` on PATH for the alignment stage
-(`brew install bwa samtools`, `apt install bwa samtools`, or use `environment.yml` with conda).
+Requirements: Python 3.10+. `bwa` + `samtools` are only needed if you re-align from FASTQ.
 
 ```bash
 make setup                 # .venv + Python deps
 make test
 
-# put inputs in data/ (see data/README.md), then:
-make index                 # once: index the reference for bwa/samtools
-make homopolymers          # warm-up table only
-make pipeline              # all stages
+make homopolymers          # stage 1: homopolymers in the panel
+make count THREADS=8       # stage 3: run-length histograms for every BAM in data/align/bam
 make app                   # http://localhost:8501
 
 # paths are overridable
-make pipeline REF=/big/disk/hg38.fa FASTQ=/big/disk/fastq THREADS=16
-python run.py align --dry-run          # just print the bwa/samtools commands
+python run.py count --bam-dir /other/bams --threads 16
 ```
+
+Counting rules (`winteromics/counting.py`, thresholds in `winteromics/config.py`): reads with
+MAPQ < 20, secondary, supplementary or duplicate are skipped; a read counts only if it is
+aligned across the run plus 3 bases each side and both neighbouring reference bases are
+aligned. The read's run length is everything between those neighbours (insertions included);
+a read with a different base inside the run is not counted. Base qualities are **not**
+filtered: Ion Torrent assigns low qualities exactly at homopolymers.
 
 `make help` lists all targets. `make clean` deletes `results/`, `make clean-all` also the venv.
 
 ## Next steps
 
-1. Get the real panel BED and check its columns (gene name location) in `io.read_panel_bed`.
-2. Implement `counting.observed_run_length` and check it on a few reads by eye (IGV helps).
-3. Stats and classification rules; thresholds are in `winteromics/config.py`.
+1. Stats: model the noise per site **and per cohort** (blood was run separately and is noisier
+   at several sites), then rank instability.
+2. Classification rules; thresholds are in `winteromics/config.py`.
 4. Match the output format to the example the organisers will provide.

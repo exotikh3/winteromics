@@ -3,12 +3,13 @@ PYTHON   ?= python3
 VENV     ?= .venv
 PY       := $(VENV)/bin/python
 FASTQ    ?= data/fastq
-PANEL    ?= data/panel/panel.bed
-REF      ?= data/reference/hg38.fa
+PANEL    ?= data/panel/OncoPanel_Hotspot_210_Designed.bed
+REF      ?= data/reference/hg19.fasta
+BAMS     ?= data/align/bam
 RESULTS  ?= results
 THREADS  ?= 4
 
-RUN := $(PY) run.py --fastq-dir $(FASTQ) --panel $(PANEL) --ref $(REF) --results-dir $(RESULTS) --threads $(THREADS)
+RUN := $(PY) run.py --fastq-dir $(FASTQ) --panel $(PANEL) --ref $(REF) --bam-dir $(BAMS) --results-dir $(RESULTS) --threads $(THREADS)
 
 .PHONY: help setup index homopolymers align count stats classify pipeline app test clean clean-all
 

@@ -53,3 +53,19 @@ def test_scan_panel_on_tiny_reference(tmp_path):
 def test_schemas_validate_rejects_missing_columns():
     with pytest.raises(ValueError):
         schemas.validate(schemas.HOMOPOLYMERS, pd.DataFrame({"hp_id": []}))
+
+
+def test_scan_panel_takes_gene_from_hotspot_bed(tmp_path):
+    pysam = pytest.importorskip("pysam")
+    seq = "ACGT" * 20 + "GGGGGGG" + "ACGT" * 20
+    fa = tmp_path / "ref.fa"
+    fa.write_text(">chrT\n" + seq + "\n")
+    pysam.faidx(str(fa))
+    bed = tmp_path / "panel.bed"
+    bed.write_text("track name=x\nchrT\t70\t120\tAMPL123\t.\tPool=1\n")
+    hot = tmp_path / "hot.bed"
+    hot.write_text("chrT\t82\t83\tCOSM1\tREF=G;OBS=\tCHP2_BRAF_1\n")
+
+    df = scan_panel(bed, fa, hotspots_bed=hot)
+
+    assert df["amplicon"].tolist() == ["AMPL123"] and df["gene"].tolist() == ["BRAF"]

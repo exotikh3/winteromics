@@ -26,7 +26,9 @@ COLUMNS: dict[str, list[str]] = {
     ],
     # One row per (sample, homopolymer, observed run length) = a histogram per site
     PER_SAMPLE_COUNTS: [
-        "sample", "hp_id",
+        "sample",
+        "cohort",           # tumor | blood (from the BAM read group LB, else the folder name)
+        "hp_id",
         "observed_length",  # run length seen in the read
         "delta",            # observed_length - reference length (0 = matches reference)
         "reads",            # reads supporting that length

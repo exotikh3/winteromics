@@ -8,11 +8,15 @@ from pathlib import Path
 @dataclass(frozen=True)
 class Paths:
     fastq_dir: Path = Path("data/fastq")
-    panel_bed: Path = Path("data/panel/panel.bed")
-    reference: Path = Path("data/reference/hg38.fa")
+    panel_bed: Path = Path("data/panel/OncoPanel_Hotspot_210_Designed.bed")
+    reference: Path = Path("data/reference/hg19.fasta")
     population_af: Path | None = None
-    work_dir: Path = Path("results/work")      # BAMs and other intermediates
+    work_dir: Path = Path("results/work")      # intermediates (BAMs from `align`)
     results_dir: Path = Path("results")        # Parquet outputs read by the app
+    # COSMIC hotspot BED: only used to put gene names on the amplicons
+    hotspots_bed: Path | None = Path("data/panel/hotspot_region_Ion_AmpliSeq_CHPv2_Hotspots.bed")
+    # Pre-aligned BAMs, searched recursively (data/align/bam/{tumor,blood}/*.bam)
+    bam_dir: Path = Path("data/align/bam")
 
     def output(self, name: str) -> Path:
         return self.results_dir / f"{name}.parquet"
