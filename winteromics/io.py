@@ -32,10 +32,19 @@ def read_panel_bed(path: Path) -> pd.DataFrame:
     return df[["chrom", "start", "end", "amplicon", "gene"]].reset_index(drop=True)
 
 
+def read_hotspots(path: Path) -> pd.DataFrame:
+    """Read the CHPv2 hotspot BED: chrom, start, end, name (COSMIC/rs id), info, gene.
+
+    The gene is the middle part of the last column, e.g. `CHP2_BRAF_2` -> BRAF.
+    """
+    df = _read_bed(path).rename(columns={0: "chrom", 1: "start", 2: "end", 3: "name",
+                                         4: "info", 5: "region"})
+    df["gene"] = df["region"].astype(str).str.extract(r"^[^_]+_(.+)_[^_]+$")[0]
+    return df[["chrom", "start", "end", "name", "info", "gene"]].reset_index(drop=True)
+
+
 def read_hotspot_genes(path: Path) -> pd.DataFrame:
-    """Read the CHPv2 hotspot BED; the gene is the middle part of names like `CHP2_BRAF_2`."""
-    df = _read_bed(path).rename(columns={0: "chrom", 1: "start", 2: "end", 5: "name"})
-    df["gene"] = df["name"].astype(str).str.extract(r"^[^_]+_(.+)_[^_]+$")[0]
+    df = read_hotspots(path)
     return df[["chrom", "start", "end", "gene"]].dropna().reset_index(drop=True)
 
 
