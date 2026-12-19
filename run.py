@@ -5,7 +5,8 @@
     python run.py homopolymers --panel data/panel/OncoPanel_Hotspot_210_Designed.bed --ref data/reference/hg19.fasta
     python run.py align --dry-run           # print the bwa/samtools commands only
 
-Stages: homopolymers -> align -> count -> stats -> classify. Each stage reads the previous
+Stages: homopolymers -> align -> count -> stats -> classify, plus `bed` (the final hotspot
+BED from the homopolymers table). Each stage reads the previous
 stage's output from results/, so stages can be re-run one at a time.
 """
 from __future__ import annotations
@@ -15,11 +16,13 @@ from pathlib import Path
 
 import pandas as pd
 
-from winteromics import align, classify, counting, homopolymers, schemas, stats
+from winteromics import align, classify, counting, homopolymers, hotspot_bed, schemas, stats
 from winteromics.config import Config, Paths, Thresholds
 from winteromics.io import read_result, write_result
 
 STAGES = ["homopolymers", "align", "count", "stats", "classify"]
+# Not part of `all`: cheap, only needs the homopolymers table
+EXTRA = ["bed"]
 
 
 def stage_homopolymers(cfg: Config) -> None:
@@ -27,6 +30,21 @@ def stage_homopolymers(cfg: Config) -> None:
                                  cfg.thresholds.min_homopolymer_len, cfg.paths.hotspots_bed)
     out = write_result(df, schemas.HOMOPOLYMERS, cfg.paths.results_dir)
     print(f"homopolymers: {len(df)} runs -> {out}")
+
+
+def stage_bed(cfg: Config) -> None:
+    """Final deliverable: homopolymers as a hotspot BED in the organisers' example format."""
+    hps = read_result(schemas.HOMOPOLYMERS, cfg.paths.results_dir)
+    hps = hps.sort_values(["chrom", "start"], key=_natural_chrom).reset_index(drop=True)
+    out = hotspot_bed.write_hotspot_bed(hps, cfg.paths.results_dir / "homopolymer_hotspots.bed")
+    print(f"bed: {len(hps)} homopolymers -> {out}")
+
+
+def _natural_chrom(col: pd.Series) -> pd.Series:
+    if col.name != "chrom":
+        return col
+    key = col.str.removeprefix("chr").replace({"X": "23", "Y": "24", "M": "25"})
+    return pd.to_numeric(key, errors="coerce").fillna(99)
 
 
 def stage_align(cfg: Config, dry_run: bool = False) -> None:
@@ -65,7 +83,7 @@ def stage_classify(cfg: Config) -> None:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     d = Paths()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("stage", choices=STAGES + ["all"])
+    p.add_argument("stage", choices=STAGES + EXTRA + ["all"])
     p.add_argument("--fastq-dir", type=Path, default=d.fastq_dir)
     p.add_argument("--panel", type=Path, default=d.panel_bed)
     p.add_argument("--ref", type=Path, default=d.reference)
@@ -95,6 +113,7 @@ def main(argv: list[str] | None = None) -> None:
         "count": lambda: stage_count(cfg),
         "stats": lambda: stage_stats(cfg),
         "classify": lambda: stage_classify(cfg),
+        "bed": lambda: stage_bed(cfg),
     }
     for stage in STAGES if a.stage == "all" else [a.stage]:
         runners[stage]()
