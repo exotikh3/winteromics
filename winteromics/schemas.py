@@ -35,29 +35,43 @@ COLUMNS: dict[str, list[str]] = {
         "depth",            # total informative reads at the site in this sample
         "fraction",         # reads / depth
     ],
-    # One row per homopolymer, summarised across the cohort
+    # One row per (homopolymer, cohort), summarised across the samples of that cohort.
+    # Only samples with depth >= Thresholds.min_depth at the site are used.
     REGION_STATS: [
-        "hp_id", "chrom", "start", "end", "base", "length", "gene",
+        "hp_id",
+        "cohort",                  # tumor | blood | all
+        "chrom", "start", "end", "base", "length", "gene",
         "n_samples",
         "median_depth",
-        "mean_ref_fraction",     # share of reads matching the reference length
-        "mean_indel_fraction",   # 1 - mean_ref_fraction
+        "mean_ref_fraction",       # share of reads matching the reference length
+        "mean_indel_fraction",     # 1 - ref fraction, averaged over samples
+        "median_indel_fraction",
+        "iqr_indel_fraction",
         "sd_indel_fraction",
-        "instability_score",     # ranking metric, higher = less reliable
-        "rank",
+        "cv_indel_fraction",       # sd / mean
+        "mean_del1", "mean_ins1", "mean_del2", "mean_ins2",  # share of reads at -1, +1, -2, +2
+        "instability_score",       # = median indel fraction; higher = less reliable
+        "rank",                    # 1 = least stable site within the cohort
     ],
     # One row per (sample, homopolymer, non-reference length) with a call
     VARIANTS_CLASSIFIED: [
-        "sample", "hp_id", "chrom", "start", "end", "base", "length", "gene",
-        "delta", "reads", "depth", "vaf",
-        "cohort_background_vaf",  # typical VAF of this delta at this site across samples
-        "population_af",          # NaN if unknown
-        "classification",         # noise | germline_het | germline_hom | somatic | low_depth
+        "sample", "cohort", "hp_id", "chrom", "start", "end", "base", "length", "gene",
+        "observed_length", "delta", "reads", "depth", "vaf",
+        "cohort_background_vaf",  # leave-one-out median VAF of this delta, same site and cohort
+        "background_spread",      # robust SD (1.4826 * MAD) of that background
+        "n_background",           # samples the background was computed from
+        "p_value", "q_value",     # beta-binomial test: reads above the background? (BH-adjusted)
+        "population_af",          # gnomAD AF (Ensembl VEP, GRCh37) for non-noise calls, else NaN
+        "dbsnp_id",               # known variant(s) at the same spot, e.g. rs121913291
+        "clin_sig",               # ClinVar significance of those, e.g. pathogenic
+        "consequence",            # VEP most severe consequence, e.g. frameshift_variant
+        "cosmic_ids",             # COSMIC hotspots of the panel overlapping the run, "" if none
+        "classification",         # see CLASSES
         "reason",                 # short human-readable explanation of the call
     ],
 }
 
-CLASSES = ("noise", "germline_het", "germline_hom", "somatic", "low_depth")
+CLASSES = ("noise", "germline_het", "germline_hom", "somatic", "low_confidence", "low_depth")
 
 
 def empty(name: str) -> pd.DataFrame:

@@ -30,13 +30,23 @@ class Thresholds:
     flank: int = 3
     min_mapq: int = 20
     min_base_qual: int = 20
-    # Classification (placeholders; tune on the real cohort)
-    min_depth: int = 100
+    # Classification
+    min_depth: int = 100            # informative reads at the site, else low_depth
     germline_het_vaf: tuple[float, float] = (0.35, 0.65)
-    germline_hom_vaf: float = 0.90
+    germline_hom_vaf: float = 0.85
     somatic_min_vaf: float = 0.05
-    noise_z: float = 3.0        # how far above the cohort background a VAF must be
-    common_pop_af: float = 0.01  # population AF above which a variant is considered common
+    min_excess_vaf: float = 0.05    # VAF must exceed the cohort background by at least this
+    max_q_value: float = 0.01       # beta-binomial test vs background, BH-adjusted
+    min_spread: float = 0.005       # floor for the background spread (few samples, zero MAD)
+    # Sites where calls are not trusted: very long runs or a high noise background
+    unreliable_len: int = 10
+    unreliable_background: float = 0.15
+    # A germline-like VAF that many samples share is a common germline variant only at a
+    # short run, and only if the cohort is spread out like genotypes (0 / 50 / 100%).
+    # A tight high background (e.g. 44% +/- 2% everywhere) is a systematic artefact.
+    short_run_len: int = 6
+    genotype_spread: float = 0.15
+    common_pop_af: float = 0.01     # population AF above which a variant is considered common
 
 
 @dataclass(frozen=True)
