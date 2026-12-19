@@ -4,8 +4,13 @@ Nothing in here is committed (see `.gitignore`). Expected layout:
 
 ```
 data/
-  fastq/       <sample>_R1.fastq.gz, <sample>_R2.fastq.gz   (one pair per sample)
-  panel/       panel.bed        210 amplicons: chrom, start, end, name/gene (0-based, half-open)
-  reference/   hg38.fa          reference genome (+ bwa / samtools indexes made by `make index`)
-  population/  (optional) population allele frequencies, e.g. gnomAD extract for the panel regions
+  fastq/tumor/   IonXpress_NNN-B301.fastq ...     Ion Torrent, single-end, uncompressed (38)
+  fastq/blood/   IonXpress_NNN-VP_4251_HS_v2.fastq ...                                (29)
+  align/bam/{tumor,blood}/<sample>.bam (+ .bai)  pre-aligned with minimap2 to hg19
+  align/qc_summary.tsv, align/reads_per_amplicon.tsv
+  panel/         OncoPanel_Hotspot_210_Designed.bed           210 amplicons (hg19, 0-based)
+                 hotspot_region_Ion_AmpliSeq_CHPv2_Hotspots.bed  COSMIC hotspots, gene names
+                 Homopolymer_Hotspots_Example.bed             expected output format
+  reference/     hg19.fasta (+ .fai)
+  population/    (optional) population allele frequencies
 ```

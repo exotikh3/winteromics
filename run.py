@@ -2,7 +2,7 @@
 """Pipeline entry point.
 
     python run.py all                       # every stage, default paths from winteromics/config.py
-    python run.py homopolymers --panel data/panel/panel.bed --ref data/reference/hg38.fa
+    python run.py homopolymers --panel data/panel/OncoPanel_Hotspot_210_Designed.bed --ref data/reference/hg19.fasta
     python run.py align --dry-run           # print the bwa/samtools commands only
 
 Stages: homopolymers -> align -> count -> stats -> classify. Each stage reads the previous
@@ -24,7 +24,7 @@ STAGES = ["homopolymers", "align", "count", "stats", "classify"]
 
 def stage_homopolymers(cfg: Config) -> None:
     df = homopolymers.scan_panel(cfg.paths.panel_bed, cfg.paths.reference,
-                                 cfg.thresholds.min_homopolymer_len)
+                                 cfg.thresholds.min_homopolymer_len, cfg.paths.hotspots_bed)
     out = write_result(df, schemas.HOMOPOLYMERS, cfg.paths.results_dir)
     print(f"homopolymers: {len(df)} runs -> {out}")
 
@@ -37,8 +37,10 @@ def stage_align(cfg: Config, dry_run: bool = False) -> None:
 
 def stage_count(cfg: Config) -> None:
     hps = read_result(schemas.HOMOPOLYMERS, cfg.paths.results_dir)
-    bams = sorted((cfg.paths.work_dir / "bam").glob("*.bam"))
-    df = counting.count_all(bams, hps, cfg.thresholds)
+    bams = sorted(cfg.paths.bam_dir.rglob("*.bam"))
+    if not bams:
+        raise SystemExit(f"count: no BAMs under {cfg.paths.bam_dir}")
+    df = counting.count_all(bams, hps, cfg.thresholds, cfg.threads)
     out = write_result(df, schemas.PER_SAMPLE_COUNTS, cfg.paths.results_dir)
     print(f"count: {len(df)} rows -> {out}")
 
@@ -68,6 +70,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--panel", type=Path, default=d.panel_bed)
     p.add_argument("--ref", type=Path, default=d.reference)
     p.add_argument("--population-af", type=Path, default=d.population_af)
+    p.add_argument("--hotspots", type=Path, default=d.hotspots_bed,
+                   help="hotspot BED used for gene names")
+    p.add_argument("--bam-dir", type=Path, default=d.bam_dir,
+                   help="folder searched recursively for *.bam (count stage)")
     p.add_argument("--work-dir", type=Path, default=d.work_dir)
     p.add_argument("--results-dir", type=Path, default=d.results_dir)
     p.add_argument("--threads", type=int, default=4)
@@ -78,7 +84,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> None:
     a = parse_args(argv)
     cfg = Config(
-        paths=Paths(a.fastq_dir, a.panel, a.ref, a.population_af, a.work_dir, a.results_dir),
+        paths=Paths(a.fastq_dir, a.panel, a.ref, a.population_af, a.work_dir, a.results_dir,
+                    a.hotspots, a.bam_dir),
         thresholds=Thresholds(),
         threads=a.threads,
     )

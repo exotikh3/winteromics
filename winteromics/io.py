@@ -1,6 +1,7 @@
 """Small I/O helpers shared by the pipeline stages."""
 from __future__ import annotations
 
+import io
 from pathlib import Path
 
 import pandas as pd
@@ -8,19 +9,44 @@ import pandas as pd
 from winteromics import schemas
 
 
-def read_panel_bed(path: Path) -> pd.DataFrame:
-    """Read the panel BED. Columns 4+ are optional; the 4th is used as amplicon name.
+def _read_bed(path: Path) -> pd.DataFrame:
+    """Read a BED file, skipping `track`/`browser` header lines, `#` comments and blank lines."""
+    with open(path) as fh:
+        lines = [ln for ln in fh
+                 if ln.strip() and not ln.startswith(("track", "browser", "#"))]
+    return pd.read_csv(io.StringIO("".join(lines)), sep="\t", header=None, dtype={0: str})
 
-    TODO: once the real panel file arrives, check how the gene is encoded
-    (separate column vs. inside the name, e.g. "EGFR_ex19") and fill `gene` properly.
+
+def read_panel_bed(path: Path) -> pd.DataFrame:
+    """Read the panel BED (Ion AmpliSeq "Designed" BED: chrom, start, end, amplicon id, ...).
+
+    The AmpliSeq design BED has no gene names; use `annotate_genes` with the hotspot BED
+    for that. Without it, `gene` falls back to the prefix of the amplicon name.
     """
-    df = pd.read_csv(path, sep="\t", header=None, comment="#")
+    df = _read_bed(path)
     df = df.rename(columns={0: "chrom", 1: "start", 2: "end", 3: "amplicon"})
     if "amplicon" not in df.columns:
         df["amplicon"] = df["chrom"] + ":" + df["start"].astype(str) + "-" + df["end"].astype(str)
     if "gene" not in df.columns:
         df["gene"] = df["amplicon"].astype(str).str.split(r"[_.:\-]", regex=True).str[0]
-    return df[["chrom", "start", "end", "amplicon", "gene"]]
+    return df[["chrom", "start", "end", "amplicon", "gene"]].reset_index(drop=True)
+
+
+def read_hotspot_genes(path: Path) -> pd.DataFrame:
+    """Read the CHPv2 hotspot BED; the gene is the middle part of names like `CHP2_BRAF_2`."""
+    df = _read_bed(path).rename(columns={0: "chrom", 1: "start", 2: "end", 5: "name"})
+    df["gene"] = df["name"].astype(str).str.extract(r"^[^_]+_(.+)_[^_]+$")[0]
+    return df[["chrom", "start", "end", "gene"]].dropna().reset_index(drop=True)
+
+
+def annotate_genes(panel: pd.DataFrame, hotspots: pd.DataFrame) -> pd.DataFrame:
+    """Set panel["gene"] to the most common gene among hotspots inside each amplicon (else None)."""
+    genes = []
+    for r in panel.itertuples(index=False):
+        hit = hotspots[(hotspots["chrom"] == r.chrom) & (hotspots["start"] < r.end)
+                       & (hotspots["end"] > r.start)]
+        genes.append(hit["gene"].mode().iloc[0] if len(hit) else None)
+    return panel.assign(gene=pd.Series(genes, index=panel.index, dtype=object))
 
 
 def write_result(df: pd.DataFrame, name: str, results_dir: Path) -> Path:
