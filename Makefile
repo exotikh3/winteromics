@@ -1,0 +1,59 @@
+# Override any of these on the command line, e.g. `make pipeline REF=/data/hg38.fa THREADS=16`
+PYTHON   ?= python3
+VENV     ?= .venv
+PY       := $(VENV)/bin/python
+FASTQ    ?= data/fastq
+PANEL    ?= data/panel/panel.bed
+REF      ?= data/reference/hg38.fa
+RESULTS  ?= results
+THREADS  ?= 4
+
+RUN := $(PY) run.py --fastq-dir $(FASTQ) --panel $(PANEL) --ref $(REF) --results-dir $(RESULTS) --threads $(THREADS)
+
+.PHONY: help setup index homopolymers align count stats classify pipeline app test clean clean-all
+
+help: ## Show this help
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-14s %s\n", $$1, $$2}'
+
+setup: $(VENV)/.installed ## Create .venv and install Python deps (bwa/samtools: see README)
+$(VENV)/.installed: requirements.txt pyproject.toml
+	$(PYTHON) -m venv $(VENV)
+	$(PY) -m pip install -q --upgrade pip
+	$(PY) -m pip install -q -r requirements.txt -e .
+	@touch $@
+
+index: ## Index the reference for bwa and samtools (once, slow for hg38)
+	samtools faidx $(REF)
+	bwa index $(REF)
+
+homopolymers: setup ## Stage 1: find homopolymers in the panel (warm-up)
+	$(RUN) homopolymers
+
+align: setup ## Stage 2: FASTQ -> sorted BAM per sample
+	$(RUN) align
+
+count: setup ## Stage 3: run-length histogram per sample and homopolymer
+	$(RUN) count
+
+stats: setup ## Stage 4: cohort statistics and instability ranking
+	$(RUN) stats
+
+classify: setup ## Stage 5: noise / germline / somatic
+	$(RUN) classify
+
+pipeline: setup ## Run all stages
+	$(RUN) all
+
+app: setup ## Start the Streamlit viewer on results/
+	WINTEROMICS_RESULTS=$(RESULTS) $(VENV)/bin/streamlit run app/Home.py
+
+test: setup ## Run unit tests
+	$(PY) -m pytest -q
+
+clean: ## Delete pipeline outputs (keeps data/ and .venv)
+	find $(RESULTS) -mindepth 1 ! -name .gitkeep -exec rm -rf {} +
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+	rm -rf .pytest_cache
+
+clean-all: clean ## Also delete the virtualenv
+	rm -rf $(VENV)

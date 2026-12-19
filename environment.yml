@@ -1,0 +1,14 @@
+# Full environment including the command-line aligners (not installable via pip).
+#   conda env create -f environment.yml && conda activate winteromics
+name: winteromics
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - bwa
+  - samtools
+  - pip
+  - pip:
+      - -r requirements.txt
+      - -e .

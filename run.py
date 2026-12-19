@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Pipeline entry point.
+
+    python run.py all                       # every stage, default paths from winteromics/config.py
+    python run.py homopolymers --panel data/panel/panel.bed --ref data/reference/hg38.fa
+    python run.py align --dry-run           # print the bwa/samtools commands only
+
+Stages: homopolymers -> align -> count -> stats -> classify. Each stage reads the previous
+stage's output from results/, so stages can be re-run one at a time.
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import pandas as pd
+
+from winteromics import align, classify, counting, homopolymers, schemas, stats
+from winteromics.config import Config, Paths, Thresholds
+from winteromics.io import read_result, write_result
+
+STAGES = ["homopolymers", "align", "count", "stats", "classify"]
+
+
+def stage_homopolymers(cfg: Config) -> None:
+    df = homopolymers.scan_panel(cfg.paths.panel_bed, cfg.paths.reference,
+                                 cfg.thresholds.min_homopolymer_len)
+    out = write_result(df, schemas.HOMOPOLYMERS, cfg.paths.results_dir)
+    print(f"homopolymers: {len(df)} runs -> {out}")
+
+
+def stage_align(cfg: Config, dry_run: bool = False) -> None:
+    bams = align.align_all(cfg.paths.fastq_dir, cfg.paths.reference, cfg.paths.work_dir,
+                           cfg.threads, dry_run=dry_run)
+    print(f"align: {len(bams)} samples -> {cfg.paths.work_dir / 'bam'}")
+
+
+def stage_count(cfg: Config) -> None:
+    hps = read_result(schemas.HOMOPOLYMERS, cfg.paths.results_dir)
+    bams = sorted((cfg.paths.work_dir / "bam").glob("*.bam"))
+    df = counting.count_all(bams, hps, cfg.thresholds)
+    out = write_result(df, schemas.PER_SAMPLE_COUNTS, cfg.paths.results_dir)
+    print(f"count: {len(df)} rows -> {out}")
+
+
+def stage_stats(cfg: Config) -> None:
+    hps = read_result(schemas.HOMOPOLYMERS, cfg.paths.results_dir)
+    counts = read_result(schemas.PER_SAMPLE_COUNTS, cfg.paths.results_dir)
+    df = stats.region_stats(counts, hps)
+    out = write_result(df, schemas.REGION_STATS, cfg.paths.results_dir)
+    print(f"stats: {len(df)} regions -> {out}")
+
+
+def stage_classify(cfg: Config) -> None:
+    hps = read_result(schemas.HOMOPOLYMERS, cfg.paths.results_dir)
+    counts = read_result(schemas.PER_SAMPLE_COUNTS, cfg.paths.results_dir)
+    pop = pd.read_csv(cfg.paths.population_af, sep="\t") if cfg.paths.population_af else None
+    df = classify.classify(counts, hps, cfg.thresholds, pop)
+    out = write_result(df, schemas.VARIANTS_CLASSIFIED, cfg.paths.results_dir)
+    print(f"classify: {len(df)} variants -> {out}")
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    d = Paths()
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("stage", choices=STAGES + ["all"])
+    p.add_argument("--fastq-dir", type=Path, default=d.fastq_dir)
+    p.add_argument("--panel", type=Path, default=d.panel_bed)
+    p.add_argument("--ref", type=Path, default=d.reference)
+    p.add_argument("--population-af", type=Path, default=d.population_af)
+    p.add_argument("--work-dir", type=Path, default=d.work_dir)
+    p.add_argument("--results-dir", type=Path, default=d.results_dir)
+    p.add_argument("--threads", type=int, default=4)
+    p.add_argument("--dry-run", action="store_true", help="align: print commands, run nothing")
+    return p.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    a = parse_args(argv)
+    cfg = Config(
+        paths=Paths(a.fastq_dir, a.panel, a.ref, a.population_af, a.work_dir, a.results_dir),
+        thresholds=Thresholds(),
+        threads=a.threads,
+    )
+    runners = {
+        "homopolymers": lambda: stage_homopolymers(cfg),
+        "align": lambda: stage_align(cfg, a.dry_run),
+        "count": lambda: stage_count(cfg),
+        "stats": lambda: stage_stats(cfg),
+        "classify": lambda: stage_classify(cfg),
+    }
+    for stage in STAGES if a.stage == "all" else [a.stage]:
+        runners[stage]()
+
+
+if __name__ == "__main__":
+    main()
