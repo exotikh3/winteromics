@@ -11,7 +11,7 @@ THREADS  ?= 4
 
 RUN := $(PY) run.py --fastq-dir $(FASTQ) --panel $(PANEL) --ref $(REF) --bam-dir $(BAMS) --results-dir $(RESULTS) --threads $(THREADS)
 
-.PHONY: help setup index homopolymers bed align count stats classify all pipeline app test clean clean-all
+.PHONY: help setup index homopolymers bed align count stats classify all pipeline setup-ml ml ml-predict app test clean clean-all
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-14s %s\n", $$1, $$2}'
@@ -49,6 +49,17 @@ all: setup ## Run everything on the pre-aligned BAMs: homopolymers, count, stats
 	$(RUN) all
 
 pipeline: all ## Alias of `all`
+
+setup-ml: $(VENV)/.installed-ml ## Install the ML bonus deps (LightGBM, SHAP, matplotlib)
+$(VENV)/.installed-ml: requirements-ml.txt $(VENV)/.installed
+	$(PY) -m pip install -q -r requirements-ml.txt
+	@touch $@
+
+ml: setup-ml ## Bonus: learn the noise-prone sequence context -> results/ml/
+	$(PY) -m winteromics.ml train --results $(RESULTS) --panel $(PANEL) --ref $(REF) --out $(RESULTS)/ml
+
+ml-predict: setup-ml ## Score homopolymer risk for a new panel: make ml-predict BED=new.bed
+	$(PY) -m winteromics.ml predict --bed $(BED) --ref $(REF) --model $(RESULTS)/ml --out $(RESULTS)/ml/predicted_$(notdir $(BED:.bed=)).tsv
 
 app: setup ## Start the Streamlit viewer on results/
 	WINTEROMICS_RESULTS=$(RESULTS) $(VENV)/bin/streamlit run app/Home.py

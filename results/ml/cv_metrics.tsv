@@ -1,0 +1,7 @@
+target	model	n_sites	spearman	r2_log	mae_log	within_length_spearman
+noise	baseline_length	390	0.520	0.571	0.161	0.000
+noise	lightgbm	390	0.594	0.563	0.163	0.095
+noise_blood	baseline_length	390	0.402	0.409	0.190	0.000
+noise_blood	lightgbm	390	0.613	0.458	0.187	0.283
+noise_tumor	baseline_length	390	0.526	0.568	0.166	0.000
+noise_tumor	lightgbm	390	0.568	0.554	0.171	0.038

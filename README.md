@@ -41,7 +41,7 @@ panel BED + hg19 ─▶ homopolymers ──────────────�
 | 4. Cohort stats and instability ranking | `winteromics/stats.py` | `region_stats` (+ csv, plot) | **done** |
 | 5. noise / germline / somatic | `winteromics/classify.py`, `popfreq.py` | `variants_classified` (+ csv) | **done** |
 | **Deliverable**: hotspot BED (`make bed`) | `winteromics/hotspot_bed.py` | `results/homopolymer_hotspots.bed` | **done** |
-| Bonus: ML on sequence context | not started | | |
+| Bonus: ML on sequence context | `winteromics/ml/` (`make ml`) | `results/ml/` | **done**, see [results/ml/README.md](results/ml/README.md) |
 
 Column contracts for every output live in `winteromics/schemas.py`; the pipeline validates
 against them before writing, and the app relies on them.
@@ -118,4 +118,4 @@ See [docs/INTERPRETATION.md](docs/INTERPRETATION.md) for the findings in plain w
 ## Next steps
 
 1. Get the tumour/blood pairing table, then call somatic against the patient's own blood.
-2. Bonus: ML model of noise from sequence context (separate branch).
+2. Check the ML noise model ([results/ml/README.md](results/ml/README.md)) on a second sequencing run before using it for a new panel.
