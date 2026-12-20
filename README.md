@@ -14,9 +14,10 @@ as **sequencing noise**, **germline** (inherited) or **somatic** (tumour-only).
   [docs/INTERPRETATION.md](docs/INTERPRETATION.md).
 
 In short: 448 homopolymers; the sequencing error grows with run length (about 1-2% at
-4 bp, 30%+ at 8 bp). 99.9% of what looks like a variant is noise. What is left: 2 germline
-calls (one is the known pathogenic PTEN frameshift rs121913291), 19 somatic calls (16 in
-tumour B340, which looks microsatellite-unstable) and 5 low-confidence calls.
+4 bp, 30%+ at 8 bp). 99.9% of what looks like a variant is noise. What is left: 1 germline
+call (the known pathogenic PTEN frameshift rs121913291), 20 somatic calls (16 in tumour B340,
+which looks microsatellite-unstable, and one reviewed call in blood VP_3434) and 5
+low-confidence calls.
 
 ## Quick start: open the dashboard
 

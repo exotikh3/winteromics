@@ -41,8 +41,10 @@ For every sample, site and alternative length we compare the share of reads with
 (VAF) with the same share in the other samples of the same cohort (leave-one-out median),
 using a beta-binomial test (it allows for sample-to-sample noise variation), BH-adjusted.
 Rules: low depth -> `low_depth`; not above background -> `noise`; very long run (10 bp+) or
-background over 15% -> `low_confidence`; VAF 35-65% -> `germline_het`, 85%+ ->
-`germline_hom`; 5-35% in tumour -> `somatic`, in blood -> `low_confidence`. Non-noise calls
+background over 15% -> `low_confidence`; VAF 40-60% -> `germline_het`, 85%+ ->
+`germline_hom`; 5-40% in tumour -> `somatic`, in blood -> `low_confidence`. There is no
+separate 35% cut. One call was set by hand after review (`reviewed_calls` in
+`winteromics/config.py`, see below). Non-noise calls
 are looked up in gnomAD / dbSNP / ClinVar through Ensembl VEP (GRCh37), and the COSMIC
 hotspots of the panel are flagged.
 
@@ -52,8 +54,11 @@ Of 55,244 sample x site x length combinations, 98.3% are noise and 1.6% low dept
   known frameshift rs121913291 (PTEN p.T321fs), ClinVar *pathogenic*, no gnomAD frequency reported, and
   a COSMIC hotspot. A heterozygous pathogenic PTEN variant in blood points to a hereditary
   PTEN hamartoma (Cowden) syndrome; worth reporting.
-* **Germline, VP_3434, EGFR C7 -1, VAF 37%** (rs770889681, uncertain significance); a 7 bp run
-  with a 14% background, so a weaker call.
+* **Somatic (reviewed), blood VP_3434, EGFR C7 -1, VAF 37%** (rs770889681, uncertain
+  significance; 7 bp run, 14% background). At 37% it sits much closer to the somatic calls
+  (8-31%) than to the 50% of a heterozygote, and VP_3434 shares three exact changes with
+  tumour B340 (below), so we read it as tumour DNA in this blood sample, not germline.
+  The rules alone would call it `low_confidence` (a blood sample); the label is set by hand.
 * **Somatic: 19 calls in 4 tumours, 16 of them in B340.** B340 carries frameshifts at
   homopolymers in many unrelated genes (ATM, PIK3CA x2, MET x2, JAK3 x2, NOTCH1, APC, SMAD4,
   GNAQ, FLT3, ALK, VHL, FGFR3, PTEN) at 8-30% VAF, against backgrounds of 1-5%. Short-run

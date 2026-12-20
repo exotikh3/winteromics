@@ -97,3 +97,18 @@ def test_somatic_call_common_in_population_is_demoted():
     out = demote_common(df, T)
     assert out["classification"].tolist() == ["low_confidence", "somatic", "germline_het"]
     assert "gnomAD" in out.loc[0, "reason"]
+
+
+def test_no_35_percent_cut_somatic_runs_up_to_the_het_window():
+    assert call(0.37, bg=0.02, q=1e-30) == "somatic"
+    assert call(0.41) == "germline_het"
+    assert call(0.62) == "low_confidence"
+
+
+def test_reviewed_call_overrides_the_rule_based_label():
+    from winteromics.classify import apply_reviewed
+    df = pd.DataFrame({"sample": ["VP_3434", "VP_3434"], "hp_id": ["h1", "h1"], "delta": [-1, 1],
+                       "classification": ["low_confidence", "noise"], "reason": ["x", "y"]})
+    out = apply_reviewed(df, (("VP_3434", "h1", -1, "somatic", "seen in tumour B340 too"),))
+    assert out["classification"].tolist() == ["somatic", "noise"]
+    assert "reviewed" in out.loc[0, "reason"] and "B340" in out.loc[0, "reason"]
