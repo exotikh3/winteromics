@@ -32,7 +32,8 @@ class Thresholds:
     min_base_qual: int = 20
     # Classification
     min_depth: int = 100            # informative reads at the site, else low_depth
-    germline_het_vaf: tuple[float, float] = (0.35, 0.65)
+    # 50% +/- 10; below it, down to somatic_min_vaf, is the somatic range (no separate 35% cut)
+    germline_het_vaf: tuple[float, float] = (0.40, 0.60)
     germline_hom_vaf: float = 0.85
     somatic_min_vaf: float = 0.05
     min_excess_vaf: float = 0.05    # VAF must exceed the cohort background by at least this
@@ -47,6 +48,12 @@ class Thresholds:
     short_run_len: int = 6
     genotype_spread: float = 0.15
     common_pop_af: float = 0.01     # population AF above which a variant is considered common
+    # Calls set by hand after review: (sample, hp_id, delta, classification, why)
+    reviewed_calls: tuple = (
+        ("VP_3434", "chr7:55241604-55241611:C", -1, "somatic",
+         "EGFR C7 -1 at 37%; VP_3434 shares three exact changes with tumour B340, so this "
+         "blood sample likely carries tumour DNA"),
+    )
 
 
 @dataclass(frozen=True)

@@ -16,10 +16,11 @@ A "variant" is one (sample, homopolymer, observed length != reference) with at l
         like genotypes 0/50/100% -> a common germline variant many samples share)
      long run or high background                         -> low_confidence
      VAF >= 85%                                          -> germline_hom
-     35% <= VAF <= 65%                                   -> germline_het
-     5% <= VAF < 35%, tumour                             -> somatic
-     5% <= VAF < 35%, blood                              -> low_confidence (CHIP or artefact)
-     anything else (65-85%)                              -> low_confidence
+     40% <= VAF <= 60%                                   -> germline_het
+     5% <= VAF < 40%, tumour                             -> somatic
+     5% <= VAF < 40%, blood                              -> low_confidence (CHIP or artefact)
+     anything else (60-85%)                              -> low_confidence
+4. Reviewed calls (Thresholds.reviewed_calls) override the rules, see apply_reviewed.
 """
 from __future__ import annotations
 
@@ -157,6 +158,7 @@ def classify(counts: pd.DataFrame, homopolymers: pd.DataFrame, thresholds: Thres
              for r in df.itertuples(index=False)]
     df["classification"] = [c for c, _ in calls]
     df["reason"] = [why for _, why in calls]
+    df = apply_reviewed(df, t.reviewed_calls)
     df = df.sort_values(["classification", "q_value"]).reset_index(drop=True)
     return schemas.validate(schemas.VARIANTS_CLASSIFIED, df)
 
@@ -171,6 +173,16 @@ def demote_common(df: pd.DataFrame, t: Thresholds) -> pd.DataFrame:
     return df
 
 
+def apply_reviewed(df: pd.DataFrame, reviewed) -> pd.DataFrame:
+    """Set the label of calls reviewed by hand: (sample, hp_id, delta, classification, why)."""
+    df = df.copy()
+    for sample, hp_id, delta, label, why in reviewed:
+        hit = (df["sample"] == sample) & (df["hp_id"] == hp_id) & (df["delta"] == delta)
+        df.loc[hit, "classification"] = label
+        df.loc[hit, "reason"] = f"reviewed: {why}"
+    return df
+
+
 def add_population(df: pd.DataFrame, homopolymers: pd.DataFrame, t: Thresholds,
                    cache: Path) -> pd.DataFrame:
     """Look up gnomAD AF / dbSNP / ClinVar for the calls that are not noise, via Ensembl VEP."""
@@ -181,4 +193,5 @@ def add_population(df: pd.DataFrame, homopolymers: pd.DataFrame, t: Thresholds,
         ann = popfreq.annotate(df[mask], homopolymers, cache)
         for col in ["population_af", "dbsnp_id", "clin_sig", "consequence"]:
             df.loc[mask, col] = ann[col]
-    return schemas.validate(schemas.VARIANTS_CLASSIFIED, demote_common(df, t))
+    return schemas.validate(schemas.VARIANTS_CLASSIFIED,
+                            apply_reviewed(demote_common(df, t), t.reviewed_calls))
