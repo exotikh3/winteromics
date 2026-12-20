@@ -32,18 +32,34 @@ if df is not None:
               f"{vc.get(c, 0) / max(len(view), 1):.0%} of calls") for c in all_classes if c in classes],
             accents=[ui.CLASS_COLORS.get(c, ui.TEAL) for c in all_classes if c in classes])
 
-    c1, c2 = st.columns([2, 3])
+    def donut(counts, title, center):
+        d = counts.rename_axis("classification").reset_index(name="calls")
+        d["label"] = d["classification"].map(lambda c: ui.CLASS_LABELS.get(c, c))
+        fig = px.pie(d, names="label", values="calls", hole=0.62, color="label",
+                     color_discrete_map={ui.CLASS_LABELS.get(c, c): col
+                                         for c, col in ui.CLASS_COLORS.items()})
+        fig.update_traces(textinfo="value+percent", textposition="outside", sort=False,
+                          marker=dict(line=dict(color="white", width=2)))
+        fig.update_layout(legend=dict(orientation="h", y=-0.22),
+                          annotations=[dict(text=center, showarrow=False, font=dict(size=18))])
+        return ui.style(fig, 460, title).update_layout(margin=dict(l=16, r=16, t=100, b=80))
+
+    ui.section("Share of calls",
+               "Noise and low-depth sites are 99.95% of all variants, so the real calls get their own "
+               "chart on the right.")
+    c1, c2 = st.columns(2)
     with c1:
-        pie = vc.rename_axis("classification").reset_index(name="calls")
-        pie["label"] = pie["classification"].map(lambda c: ui.CLASS_LABELS.get(c, c))
-        fig = px.pie(pie, names="label", values="calls", hole=0.62, color="classification",
-                     color_discrete_map=ui.CLASS_COLORS)
-        fig.update_traces(textinfo="percent", textposition="outside", sort=False)
-        fig.update_layout(legend=dict(orientation="h", y=-0.1),
-                          annotations=[dict(text=f"<b>{ui.fmt_int(len(view))}</b><br>calls",
-                                            showarrow=False, font=dict(size=18))])
-        st.plotly_chart(ui.style(fig, 400, "Share of calls"), width="stretch")
+        st.plotly_chart(donut(vc, "All variants", f"<b>{ui.fmt_int(len(view))}</b><br>variants"),
+                        width="stretch")
+    real = vc.drop(["noise", "low_depth"], errors="ignore")
     with c2:
+        if real.empty:
+            st.info("No calls other than noise with the current filters.")
+        else:
+            st.plotly_chart(donut(real, "Not noise", f"<b>{int(real.sum())}</b><br>calls"),
+                            width="stretch")
+
+    with st.container():
         sc = view.assign(bg=view["cohort_background_vaf"].clip(lower=1e-4), v=view["vaf"].clip(lower=1e-4))
         fig = px.scatter(sc, x="bg", y="v", color="classification", color_discrete_map=ui.CLASS_COLORS,
                          log_x=True, log_y=True, opacity=0.75,
@@ -56,31 +72,6 @@ if df is not None:
         fig.update_yaxes(dtick=1, tickformat=".1%")
         fig.update_layout(showlegend=False)
         st.plotly_chart(ui.style(fig, 400, "Sample VAF vs cohort background"), width="stretch")
-
-    ui.section("VAF distribution",
-               "How often each share of variant reads (VAF) is seen, over every sample x site x "
-               "length; each class is drawn from zero. Noise piles up at a few percent, somatic calls "
-               "sit clearly above it, "
-               "heterozygous germline variants sit around 50%. Higher VAFs are left out: "
-               "the cohort has none apart from noise at very long runs.")
-    hist_colors = {ui.CLASS_LABELS[c]: ui.CLASS_COLORS[c]
-                   for c in ("noise", "somatic", "germline_het", "low_confidence")}
-    hv = view[(view["classification"] != "low_depth") & (view["vaf"] <= 0.52)]  # 50% germline het stays in
-    hv = hv.assign(vaf_pct=hv["vaf"] * 100,
-                   group=hv["classification"].map(lambda c: ui.CLASS_LABELS.get(c, c)))
-    c1, c2 = st.columns([1, 3])
-    log_y = c1.toggle("Log scale (count)", value=True,
-                      help="Noise outnumbers real variants ~1000:1; the log scale keeps both visible.")
-    fig = px.histogram(hv, x="vaf_pct", color="group", barmode="overlay", opacity=0.9,
-                       color_discrete_map=hist_colors,
-                       category_orders={"group": [g for g in hist_colors if g in set(hv["group"])]},
-                       labels={"vaf_pct": "variant reads at the site, % (VAF)", "group": ""},
-                       log_y=log_y)
-    fig.update_traces(xbins=dict(start=0, end=52, size=1), marker_line_width=0)
-    fig.update_xaxes(range=[0, 52], dtick=5, ticksuffix="%")
-    fig.update_yaxes(title="occurrences (sample x site x length)")
-    fig.update_layout(bargap=0.05, legend=dict(orientation="h", y=1.08))
-    st.plotly_chart(ui.style(fig, 420, "Distribution of variant read share"), width="stretch")
 
     ui.section("Calls", "The reason column says why each call got its label.")
     st.dataframe(
