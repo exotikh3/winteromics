@@ -59,6 +59,33 @@ if df is not None:
             st.plotly_chart(donut(real, "Not noise", f"<b>{int(real.sum())}</b><br>calls"),
                             width="stretch")
 
+    calls = view[~view["classification"].isin(["noise", "low_depth"])]
+    if not calls.empty:
+        ui.section("Calls by VAF",
+                   "Every call above noise on one VAF axis, coloured by class. The only line is the "
+                   "lower noise boundary; there is no hard cut between somatic and germline.")
+        noise_floor = 0.05
+        strip = calls.assign(
+            label=calls["sample"] + " · " + calls["gene"].fillna("?") + " "
+            + calls["base"] + calls["length"].astype(str) + " "
+            + calls["delta"].map(lambda d: f"{d:+d}"),
+            cls=calls["classification"].map(lambda c: ui.CLASS_LABELS.get(c, c)),
+        ).sort_values("vaf")
+        fig = px.scatter(strip, x="vaf", y="label", color="cls",
+                         color_discrete_map={ui.CLASS_LABELS.get(c, c): col
+                                             for c, col in ui.CLASS_COLORS.items()},
+                         hover_data=["cohort", "reads", "depth", "cohort_background_vaf", "reason"],
+                         labels={"vaf": "VAF", "label": "", "cls": "Class"})
+        fig.update_traces(marker=dict(size=11, line=dict(width=1, color="white")))
+        fig.add_vrect(x0=0, x1=noise_floor, fillcolor=ui.CLASS_COLORS["noise"], opacity=0.18,
+                      line_width=0)
+        fig.add_vline(x=noise_floor, line=dict(color=ui.MUTED, dash="dot", width=1.5),
+                      annotation_text="noise boundary 5%", annotation_position="top")
+        fig.update_xaxes(range=[0, max(0.6, float(strip["vaf"].max()) + 0.03)], tickformat=".0%",
+                         dtick=0.05)
+        fig.update_layout(legend=dict(orientation="h", y=-0.12))
+        st.plotly_chart(ui.style(fig, 140 + 24 * len(strip)), width="stretch")
+
     with st.container():
         sc = view.assign(bg=view["cohort_background_vaf"].clip(lower=1e-4), v=view["vaf"].clip(lower=1e-4))
         fig = px.scatter(sc, x="bg", y="v", color="classification", color_discrete_map=ui.CLASS_COLORS,
