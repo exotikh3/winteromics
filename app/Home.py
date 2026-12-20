@@ -38,7 +38,7 @@ else:
         ("Variants called", ui.fmt_int(len(variants)) if variants is not None else "–",
          "non-reference run lengths"),
         ("Filtered as noise", ui.fmt_int(noise), "explained by cohort background"),
-        ("Somatic candidates", ui.fmt_int(somatic), "above background, tumor only"),
+        ("Somatic candidates", ui.fmt_int(somatic), "above background; 1 reviewed by hand"),
     ])
 
 ui.section("Explore the analysis", "Four steps from the panel to a call, plus the ML bonus.")
@@ -72,6 +72,6 @@ st.markdown(
     "sequencer produces there.\n"
     "3. **Test**: a beta-binomial test asks whether a sample has more reads at that length than the "
     "background explains.\n"
-    "4. **Label**: noise, germline (≈50 % or ≈100 % in blood and tumor), somatic (tumor only, above "
-    "background) or low confidence, annotated with gnomAD, dbSNP, ClinVar and COSMIC."
+    "4. **Label**: noise, germline (≈50 % or ≈100 % in blood and tumor), somatic (5 % up to the germline window, above "
+    "background, in tumor; one blood call set by review) or low confidence, annotated with gnomAD, dbSNP, ClinVar and COSMIC."
 )
