@@ -33,16 +33,27 @@ if df is not None:
             accents=[ui.CLASS_COLORS.get(c, ui.TEAL) for c in all_classes if c in classes])
 
     def donut(counts, title, center):
+        """Counts and shares go in the legend; only slices of 5%+ get a label on the ring."""
         d = counts.rename_axis("classification").reset_index(name="calls")
-        d["label"] = d["classification"].map(lambda c: ui.CLASS_LABELS.get(c, c))
+        total = d["calls"].sum()
+        share = d["calls"] / total
+
+        def pct(x):
+            return f"{x:.1%}" if x >= 0.001 else f"{x * 100:.3f}%"
+
+        d["label"] = [f"{ui.CLASS_LABELS.get(c, c)}: {ui.fmt_int(n)} ({pct(x)})"
+                      for c, n, x in zip(d["classification"], d["calls"], share)]
+        colors = {lab: ui.CLASS_COLORS.get(c, ui.TEAL) for lab, c in zip(d["label"], d["classification"])}
         fig = px.pie(d, names="label", values="calls", hole=0.62, color="label",
-                     color_discrete_map={ui.CLASS_LABELS.get(c, c): col
-                                         for c, col in ui.CLASS_COLORS.items()})
-        fig.update_traces(textinfo="value+percent", textposition="outside", sort=False,
+                     color_discrete_map=colors)
+        fig.update_traces(text=[f"{x:.0%}" if x >= 0.05 else "" for x in share],
+                          textinfo="text", textposition="inside", insidetextorientation="horizontal",
+                          textfont=dict(color="white", size=13), sort=False,
+                          hovertemplate="%{label}<extra></extra>",
                           marker=dict(line=dict(color="white", width=2)))
-        fig.update_layout(legend=dict(orientation="h", y=-0.22),
+        fig.update_layout(legend=dict(orientation="v", x=0, y=-0.05, yanchor="top", font=dict(size=13)),
                           annotations=[dict(text=center, showarrow=False, font=dict(size=18))])
-        return ui.style(fig, 460, title).update_layout(margin=dict(l=16, r=16, t=100, b=80))
+        return ui.style(fig, 470, title).update_layout(margin=dict(l=16, r=16, t=60, b=150))
 
     ui.section("Share of calls",
                "Noise and low-depth sites are 99.95% of all variants, so the real calls get their own "
