@@ -1,10 +1,19 @@
-# Data and outputs are never committed (large, and patient-derived)
+# Input data is never committed (large, and patient-derived)
 data/**
 !data/**/
 !data/**/.gitkeep
 !data/README.md
+# Results: the small outputs of the full run are committed (repo is private); work files
+# and the 13 MB CSV copy of variants_classified are not
 results/**
 !results/.gitkeep
+!results/*.parquet
+!results/*.parquet
+!results/homopolymer_hotspots.bed
+!results/region_stats.csv
+!results/vep_cache.json
+!results/plots/
+!results/plots/*.png
 # ML bonus: the trained model, plots and summary tables are small and patient-free
 !results/ml/
 !results/ml/README.md
@@ -32,6 +41,7 @@ results/**
 *.vcf
 *.vcf.gz
 *.parquet
+!results/*.parquet
 
 # Python
 __pycache__/

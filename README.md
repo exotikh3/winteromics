@@ -55,27 +55,60 @@ app/                   Streamlit viewer (read-only over results/)
   Home.py, pages/      1 Homopolymers, 2 Instability, 3 Variant explorer, 4 Classification
 tests/                 pytest
 data/                  inputs, git-ignored (see data/README.md)
-results/               outputs, git-ignored
+results/               outputs of the full run (committed, see below)
 ```
 
 ## Input data
 
-All inputs live in `data/` and are git-ignored (see `data/README.md`):
+All inputs live in `data/` and are git-ignored (see `data/README.md`). The organisers'
+package (`BioHackathon_ALT_2026/`) has the FASTQs, the panel BEDs and the reference; the
+pre-aligned BAMs come separately as `align.zip`.
 
-| What | Where |
-|---|---|
-| Reference genome, **hg19** | `data/reference/hg19.fasta` (+ `.fai`, made on first run) |
-| Panel, 210 amplicons | `data/panel/OncoPanel_Hotspot_210_Designed.bed` |
-| COSMIC hotspots (gene names) | `data/panel/hotspot_region_Ion_AmpliSeq_CHPv2_Hotspots.bed` |
-| Expected output format example | `data/panel/Homopolymer_Hotspots_Example.bed` |
-| Raw reads: Ion Torrent, single-end, uncompressed | `data/fastq/{tumor,blood}/IonXpress_NNN-<sample>.fastq` |
-| **Pre-aligned BAMs** (minimap2, hg19, indexed) | `data/align/bam/{tumor,blood}/<sample>.bam` |
+| What | Where | Needed for |
+|---|---|---|
+| Reference genome, **hg19** | `data/reference/hg19.fasta` (`.fai` is made on first run) | every stage |
+| Panel, 210 amplicons | `data/panel/OncoPanel_Hotspot_210_Designed.bed` | every stage |
+| COSMIC hotspots (gene names) | `data/panel/hotspot_region_Ion_AmpliSeq_CHPv2_Hotspots.bed` | gene names, `bed`, `classify` |
+| Expected output format example | `data/panel/Homopolymer_Hotspots_Example.bed` | reference only |
+| **Pre-aligned BAMs** (minimap2, hg19, indexed) | `data/align/bam/{tumor,blood}/<sample>.bam` + `.bam.bai` | `count` and later |
+| Alignment QC (optional) | `data/align/qc_summary.tsv`, `data/align/reads_per_amplicon.tsv` | not read by the code |
+| Raw reads (optional) | `data/fastq/{tumor,blood}/IonXpress_NNN-<sample>.fastq` | only to re-align (`make align`) |
+| Population AF (optional) | `data/population/` | not needed: gnomAD comes from Ensembl VEP online, cached in `results/vep_cache.json` |
+
+Setting it up from the two downloads:
+
+```bash
+mkdir -p data/reference data/panel data/fastq
+cp BioHackathon_ALT_2026/hg19.fasta data/reference/
+cp BioHackathon_ALT_2026/*.bed data/panel/
+cp -r BioHackathon_ALT_2026/tumor BioHackathon_ALT_2026/blood data/fastq/   # optional
+unzip align.zip -d data/                # -> data/align/bam/{tumor,blood}/*.bam(.bai)
+```
 
 38 tumour samples (`B301` … `B403`) and 29 blood samples (`VP_xxxx`). The two sets use
 different names; there is no tumour/blood pairing table yet. The BAM read group carries the
 sample (`SM`) and the cohort (`LB` = `tumor` / `blood`).
 
-Because the BAMs are already there, the `align` stage can be skipped.
+Because the BAMs are already there, the `align` stage can be skipped. Without network access
+run `make classify OFFLINE=1` (the committed `results/vep_cache.json` already has the lookups).
+
+## Committed results
+
+The results of the full run on the hackathon data are committed in `results/`, so the
+dashboard works straight after `make setup && make app`, without the input data:
+
+| File | What |
+|---|---|
+| `results/homopolymer_hotspots.bed` | **final deliverable**, organisers' BED format |
+| `results/homopolymers.parquet` | the 448 homopolymers of the panel |
+| `results/per_sample_counts.parquet` | run-length histograms, every sample x homopolymer |
+| `results/region_stats.parquet`, `.csv` | per-site cohort statistics |
+| `results/variants_classified.parquet` | noise / germline / somatic call for every variant |
+| `results/vep_cache.json` | gnomAD / dbSNP / ClinVar lookups (Ensembl VEP) |
+| `results/plots/*.png`, `results/ml/*` | figures and the ML noise model |
+
+`results/variants_classified.csv` (13 MB, the same table as the parquet) is not committed;
+`make classify` writes it.
 
 ## Running it
 
