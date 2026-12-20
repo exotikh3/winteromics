@@ -4,6 +4,43 @@ Winter Omics Hackathon, task by ALT: find homopolymer regions in a 210-amplicon 
 measure how reliably each one is sequenced across samples, and classify the variants seen there
 as **sequencing noise**, **germline** (inherited) or **somatic** (tumour-only).
 
+**What it gives you:**
+
+* `results/homopolymer_hotspots.bed`: the deliverable, every homopolymer of the panel with
+  its possible length changes, in the organisers' BED format;
+* a label for every variant seen at those homopolymers in 67 samples: noise, germline or
+  somatic, with the statistical evidence (`results/variants_classified.parquet`);
+* a dashboard to explore all of it, and a short write-up of the findings in
+  [docs/INTERPRETATION.md](docs/INTERPRETATION.md).
+
+In short: 448 homopolymers; the sequencing error grows with run length (about 1-2% at
+4 bp, 30%+ at 8 bp). 99.9% of what looks like a variant is noise. What is left: 2 germline
+calls (one is the known pathogenic PTEN frameshift rs121913291), 19 somatic calls (16 in
+tumour B340, which looks microsatellite-unstable) and 5 low-confidence calls.
+
+## Quick start: open the dashboard
+
+The results of the full run are committed, so you need no input data for this:
+
+```bash
+git clone https://github.com/exotikh3/winteromics && cd winteromics
+make setup        # creates .venv and installs the Python deps (Python 3.10+)
+make app          # opens http://localhost:8501
+```
+
+| Page | What it shows |
+|---|---|
+| **Home** | the task, the numbers at a glance, links to each step |
+| **1 Homopolymers** | every run of 4+ identical bases in the panel: gene, base, length, position |
+| **2 Instability** | how often each run is misread, per run length and per site, tumour vs blood |
+| **3 Variant explorer** | one site at a time: the run-length histogram of every sample |
+| **4 Classification** | all variants with their label (noise / germline / somatic / low confidence), pie charts, every call on one VAF axis, VAF vs cohort background, a downloadable table |
+| **5 ML noise model** | bonus: which sequence context makes a run noisier, with SHAP explanations |
+
+To recompute everything from the sequencing data, put the inputs in place (see
+[Input data](#input-data)) and run `make all THREADS=8` (about 6 minutes), see
+[Running the pipeline](#running-the-pipeline).
+
 ## The domain in five minutes (for engineers)
 
 | Term | What it means here |
@@ -52,7 +89,8 @@ against them before writing, and the app relies on them.
 run.py                 CLI entry point (one sub-command per stage, or `all`)
 winteromics/           pipeline package: config, schemas, io + one module per stage
 app/                   Streamlit viewer (read-only over results/)
-  Home.py, pages/      1 Homopolymers, 2 Instability, 3 Variant explorer, 4 Classification
+  Home.py, pages/      1 Homopolymers, 2 Instability, 3 Variant explorer, 4 Classification,
+                       5 ML noise model
 tests/                 pytest
 data/                  inputs, git-ignored (see data/README.md)
 results/               outputs of the full run (committed, see below)
@@ -110,7 +148,7 @@ dashboard works straight after `make setup && make app`, without the input data:
 `results/variants_classified.csv` (13 MB, the same table as the parquet) is not committed;
 `make classify` writes it.
 
-## Running it
+## Running the pipeline
 
 Requirements: Python 3.10+. `bwa` + `samtools` are only needed if you re-align from FASTQ.
 
@@ -125,6 +163,8 @@ make stats                 # stage 4: per-site cohort stats + plot
 make classify              # stage 5: noise / germline / somatic (OFFLINE=1: no gnomAD lookup)
 make all THREADS=8         # everything above + bed, ~6 min
 make app                   # http://localhost:8501
+
+make ml                    # bonus: ML noise model -> results/ml/ (installs LightGBM, SHAP)
 
 # paths are overridable
 python run.py count --bam-dir /other/bams --threads 16
@@ -142,7 +182,8 @@ line, then per homopolymer one line per alternative length (full deletion, -2, -
 e.g. `chr7 140453131 140453134 <id> REF=TTT;OBS=TT;ANCHOR=A <gene>_<amplicon>`. Coordinates
 are 0-based and cover the whole run; ANCHOR is the reference base just before it.
 
-`make help` lists all targets. `make clean` deletes `results/`, `make clean-all` also the venv.
+`make help` lists all targets. `make clean` deletes `results/` (the committed results too:
+`git checkout results/` brings them back), `make clean-all` also the venv.
 
 ## Results
 
