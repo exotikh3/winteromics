@@ -107,6 +107,3 @@ for png, title in [("noise_by_length.png", "Noise by run length"),
     if (ml / png).exists():
         ui.section(title)
         st.image(str(ml / png))
-
-ui.section("Score a new panel")
-st.code("make ml-predict BED=new_panel.bed", language="bash")
